@@ -13,8 +13,7 @@ const H: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 
 /**
  * DRAFT privacy notice. Company details come from src/shared/company.ts; the
- * ICO registration number, privacy email and Firebase region are still
- * placeholders, and the text should be reviewed by someone qualified before launch.
+ * ICO registration number and privacy email are still placeholders, and the text should be reviewed by someone qualified before launch.
  */
 export const PrivacyNotice: React.FC = () => (
   <div className="bg-white border rounded-[6px] p-6 sm:p-8 text-left text-sm text-[#26231E] leading-relaxed max-w-3xl mx-auto" style={border}>
@@ -108,8 +107,10 @@ export const PrivacyNotice: React.FC = () => (
     <H>Where it's stored and for how long</H>
     <p>
       The website and its server run on Netlify, with the server in Frankfurt (EU). Your saved valuations, reports and
-      any documents you choose to keep are stored in a Supabase database in London (UK). Your sign-in and profile are
-      held by Google Firebase in <strong>[region]</strong>. Netlify, Supabase and Google are US companies; where they
+      any documents you choose to keep are stored in a Supabase database in London (UK). Your sign-in details (email
+      address, a one-way hashed copy of your password or the link to your Google account, and your name if Google provides it) and your
+      profile are held in the same London Supabase project. If you join the founding-owner list, your email address is
+      stored there too. Netlify, Supabase and Google are US companies; where they
       process data outside the UK they do so under the UK's approved international data transfer safeguards.
       We keep your account data until you
       delete it. You can delete a single valuation, or your whole account and everything saved to it, at any time from

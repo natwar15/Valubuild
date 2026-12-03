@@ -170,7 +170,7 @@ export const DocumentIntelligenceHub: React.FC<DocumentIntelligenceHubProps> = (
   activeReportId,
   onValuationUpdated,
 }) => {
-  const { firebaseUser, requestSignIn } = useAuth();
+  const { authUser, requestSignIn } = useAuth();
   const [selectedCategory, setSelectedCategory] = useState<DocCategory>('accounts_report');
   const [fileName, setFileName] = useState<string>('');
   const [mimeType, setMimeType] = useState<string>('text/plain');
@@ -197,7 +197,7 @@ export const DocumentIntelligenceHub: React.FC<DocumentIntelligenceHubProps> = (
   const [error, setError] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
-    if (!firebaseUser) return;
+    if (!authUser) return;
     try {
       const [docRes, qRes] = await Promise.all([
         apiFetch<{ documents: UploadedDocItem[] }>('/api/documents'),
@@ -208,7 +208,7 @@ export const DocumentIntelligenceHub: React.FC<DocumentIntelligenceHubProps> = (
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load document intelligence data.');
     }
-  }, [firebaseUser]);
+  }, [authUser]);
 
   useEffect(() => {
     loadData();
@@ -262,7 +262,7 @@ export const DocumentIntelligenceHub: React.FC<DocumentIntelligenceHubProps> = (
 
   const handleAnalyze = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!firebaseUser) return;
+    if (!authUser) return;
     if (!textContent.trim() && !fileBase64) {
       setError('Upload a file, paste text, or load a sample document first.');
       return;
@@ -375,7 +375,7 @@ export const DocumentIntelligenceHub: React.FC<DocumentIntelligenceHubProps> = (
               Upload valuation reports or core financial schedules. Our valuation engine extracts pound-level impact drivers, delivers individualised pointers, and automatically develops a tailored question dataset that sharpens your practice valuation as you respond.
             </p>
           </div>
-          {!firebaseUser && (
+          {!authUser && (
             <button
               type="button"
               onClick={() => requestSignIn()}
@@ -471,7 +471,7 @@ export const DocumentIntelligenceHub: React.FC<DocumentIntelligenceHubProps> = (
             </span>
             <button
               type="submit"
-              disabled={!firebaseUser || analyzing}
+              disabled={!authUser || analyzing}
               className="btn-primary !py-2.5 !px-5 text-xs flex items-center gap-2 disabled:opacity-50"
             >
               <Sparkles className="w-4 h-4" />
@@ -540,7 +540,7 @@ export const DocumentIntelligenceHub: React.FC<DocumentIntelligenceHubProps> = (
             </span>
           </div>
 
-          {!firebaseUser ? (
+          {!authUser ? (
             <p className="text-xs text-[#6B6459] py-6">
               Sign in and analyse any financial document to auto-generate your personalised diligence question dataset.
             </p>

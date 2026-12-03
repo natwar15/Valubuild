@@ -1,4 +1,4 @@
-import { auth } from '../firebase';
+import { getAccessToken } from '../supabase';
 
 export async function apiFetch<T = unknown>(
   path: string,
@@ -9,14 +9,11 @@ export async function apiFetch<T = unknown>(
     headers.set('Content-Type', 'application/json');
   }
 
-  const currentUser = auth.currentUser;
-  if (currentUser) {
-    try {
-      const token = await currentUser.getIdToken();
-      headers.set('Authorization', `Bearer ${token}`);
-    } catch {
-      // Proceed without token if unavailable
-    }
+  try {
+    const token = await getAccessToken();
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+  } catch {
+    // Proceed without token if unavailable
   }
 
   const response = await fetch(path, {

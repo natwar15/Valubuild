@@ -70,7 +70,7 @@ type ActiveView =
   | 'benchmarks';
 
 export default function App() {
-  const { firebaseUser, profile, requestSignIn, logout } = useAuth();
+  const { authUser, profile, requestSignIn, logout } = useAuth();
   const [activeView, setActiveView] = useState<ActiveView>('overview');
   const [intakeData, setIntakeData] = useState<DentalIntakeData>(SAMPLE_MIXED_PRESET);
   const [valuationResult, setValuationResult] = useState(() => calculateDentalValuation(SAMPLE_MIXED_PRESET));
@@ -265,11 +265,11 @@ export default function App() {
           </nav>
 
           <div className="flex items-center gap-2">
-            {firebaseUser ? (
+            {authUser ? (
               <div className="flex items-center gap-2">
                 <span className="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1.5 rounded-[4px] bg-[#FAF8F4] border text-[#26231E]" style={{ borderColor: 'var(--color-border)' }}>
                   <UserCircle2 className="w-3.5 h-3.5 text-[#A6521C]" />
-                  <span className="max-w-[110px] truncate">{profile?.displayName || firebaseUser.displayName || 'Principal'}</span>
+                  <span className="max-w-[110px] truncate">{profile?.displayName || authUser.displayName || 'Principal'}</span>
                 </span>
                 <button
                   onClick={() => logout()}

@@ -49,13 +49,13 @@ export const EbitdaScoreTrendSection: React.FC<EbitdaScoreTrendSectionProps> = (
   report,
   refreshTrigger = 0,
 }) => {
-  const { firebaseUser } = useAuth();
+  const { authUser } = useAuth();
   const [snapshots, setSnapshots] = useState<ValuationSnapshotItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [viewMode, setViewMode] = useState<'combined' | 'ebitda' | 'score'>('combined');
 
   const fetchSnapshots = useCallback(async () => {
-    if (!firebaseUser) {
+    if (!authUser) {
       setSnapshots([]);
       return;
     }
@@ -68,7 +68,7 @@ export const EbitdaScoreTrendSection: React.FC<EbitdaScoreTrendSectionProps> = (
     } finally {
       setLoading(false);
     }
-  }, [firebaseUser]);
+  }, [authUser]);
 
   useEffect(() => {
     fetchSnapshots();
@@ -203,7 +203,7 @@ export const EbitdaScoreTrendSection: React.FC<EbitdaScoreTrendSectionProps> = (
             ))}
           </div>
 
-          {firebaseUser && (
+          {authUser && (
             <button
               type="button"
               onClick={fetchSnapshots}

@@ -48,7 +48,7 @@ interface MonthlyUpdatesAndEmailProps {
 export const MonthlyUpdatesAndEmail: React.FC<MonthlyUpdatesAndEmailProps> = ({
   onValuationUpdated,
 }) => {
-  const { firebaseUser, profile, requestSignIn, updatePreferences } = useAuth();
+  const { authUser, profile, requestSignIn, updatePreferences } = useAuth();
   const [briefings, setBriefings] = useState<MonthlyBriefingItem[]>([]);
   const [digests, setDigests] = useState<EmailDigestItem[]>([]);
   const [scanning, setScanning] = useState(false);
@@ -63,14 +63,14 @@ export const MonthlyUpdatesAndEmail: React.FC<MonthlyUpdatesAndEmailProps> = ({
       const bRes = await apiFetch<{ briefings: MonthlyBriefingItem[] }>('/api/market-briefings');
       setBriefings(bRes.briefings || []);
 
-      if (firebaseUser) {
+      if (authUser) {
         const dRes = await apiFetch<{ digests: EmailDigestItem[] }>('/api/email/digests');
         setDigests(dRes.digests || []);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Unable to load monthly updates.');
     }
-  }, [firebaseUser]);
+  }, [authUser]);
 
   useEffect(() => {
     loadData();
@@ -120,7 +120,7 @@ export const MonthlyUpdatesAndEmail: React.FC<MonthlyUpdatesAndEmailProps> = ({
   };
 
   const handleGenerateMonthlyEmail = async () => {
-    if (!firebaseUser) return;
+    if (!authUser) return;
     setSendingEmail(true);
     setError(null);
     setFeedback(null);
@@ -302,7 +302,7 @@ export const MonthlyUpdatesAndEmail: React.FC<MonthlyUpdatesAndEmailProps> = ({
             </p>
           </div>
 
-          {!firebaseUser ? (
+          {!authUser ? (
             <button
               type="button"
               onClick={() => requestSignIn()}
@@ -340,11 +340,11 @@ export const MonthlyUpdatesAndEmail: React.FC<MonthlyUpdatesAndEmailProps> = ({
           )}
         </div>
 
-        {firebaseUser && (
+        {authUser && (
           <div className="space-y-4">
             <div className="p-4 rounded-[6px] border bg-[#FAF8F4] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs" style={{ borderColor: 'var(--color-border)' }}>
               <span>
-                Recipient Account: <strong>{profile?.email || firebaseUser.email}</strong>
+                Recipient Account: <strong>{profile?.email || authUser.email}</strong>
               </span>
               <span className="text-[#6B6459]">
                 {profile?.lastDigestSentAt

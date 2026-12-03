@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Mic, MicOff, PhoneCall, PhoneOff, Volume2, X, Send } from 'lucide-react';
-import { auth } from '../firebase';
+import { getAccessToken } from '../supabase';
 import { BankStandardValuationResult, DentalIntakeData } from '../types';
 import { formatGbp } from '../utils/valuationEngine';
 
@@ -171,7 +171,7 @@ export const LiveVoiceAdvisor: React.FC<LiveVoiceAdvisorProps> = ({ intakeData, 
       const ws = new WebSocket(`${protocol}//${window.location.host}/api/live-voice`);
       wsRef.current = ws;
 
-      const idToken = auth.currentUser ? await auth.currentUser.getIdToken().catch(() => '') : '';
+      const idToken = await getAccessToken().catch(() => '');
       const practiceContext = `Practice: ${intakeData.practiceName} (${intakeData.practiceType}, ${intakeData.region}, ${intakeData.surgeriesCount} surgeries). Gross Fees: ${formatGbp(intakeData.turnover)}, FMOP: ${formatGbp(report.fmop)}, Adopted YP: ${report.ypMultiplierAdopted}x, MV1 Goodwill: ${formatGbp(report.mv1MarketValueGoodwill)}, Readiness Score: ${report.buyerReadinessScore}/100.`;
 
       ws.onopen = () => {

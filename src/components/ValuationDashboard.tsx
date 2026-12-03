@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { DentalIntakeData, BankStandardValuationResult } from '../types';
 import { formatGbp } from '../utils/valuationEngine';
-import { syncSnapshotToFirestore } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch } from '../lib/api';
 import { POOL_CONSENT_TEXT, POOL_CONSENT_VERSION } from '../shared/consent';
@@ -37,7 +36,7 @@ export const ValuationDashboard: React.FC<ValuationDashboardProps> = ({
   onReportSaved,
   historyRefreshTrigger = 0,
 }) => {
-  const { firebaseUser, profile, requestSignIn } = useAuth();
+  const { authUser, profile, requestSignIn } = useAuth();
   const [activeTab, setActiveTab] = useState<'methodologies' | 'simulator' | 'bank_dossier' | 'fixes' | 'history'>('methodologies');
   
   // Interactive Simulator State
@@ -84,7 +83,7 @@ export const ValuationDashboard: React.FC<ValuationDashboardProps> = ({
   };
 
   const handleSaveDossier = async () => {
-    if (!firebaseUser) {
+    if (!authUser) {
       requestSignIn('Create a free account to save this valuation privately.');
       return;
     }
@@ -116,17 +115,6 @@ export const ValuationDashboard: React.FC<ValuationDashboardProps> = ({
           snapshotNote: `Dossier saved (${report.ypMultiplierAdopted} YP · ${report.buyerReadinessScore}/100)`,
         }),
       });
-
-      if (firebaseUser) {
-        await syncSnapshotToFirestore({
-          uid: firebaseUser.uid,
-          snapshotMonth: currentMonth,
-          practiceLabel: intakeData.practiceName || 'Primary Dental Practice',
-          buyerReadinessScore: report.buyerReadinessScore,
-          mv1GoodwillGbp: report.mv1MarketValueGoodwill,
-          ypMultiple: report.ypMultiplierAdopted,
-        });
-      }
 
       onReportSaved?.(res.report.id);
       setLocalRefresh((n) => n + 1);
@@ -203,7 +191,7 @@ export const ValuationDashboard: React.FC<ValuationDashboardProps> = ({
                   ? 'Saving to Account...'
                   : saveStatus === 'saved'
                   ? 'Dossier & Snapshot Saved ✓'
-                  : firebaseUser
+                  : authUser
                   ? 'Save Dossier to Account'
                   : 'Sign In & Save Dossier'}
               </button>

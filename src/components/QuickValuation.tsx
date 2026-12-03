@@ -76,7 +76,7 @@ export const QuickValuation: React.FC<{ onOpenPrivacy?: () => void; onOpenDetail
   onOpenPrivacy,
   onOpenDetailed,
 }) => {
-  const { firebaseUser, requestSignIn, resendVerification, deleteAccount } = useAuth();
+  const { authUser, requestSignIn, resendVerification, deleteAccount } = useAuth();
   const [form, setForm] = useState<Form>(START);
   const [result, setResult] = useState<QuickValuationResult | null>(null);
   const [isSample, setIsSample] = useState(false);
@@ -107,14 +107,14 @@ export const QuickValuation: React.FC<{ onOpenPrivacy?: () => void; onOpenDetail
   });
 
   const loadMine = useCallback(async () => {
-    if (!firebaseUser) return setMine([]);
+    if (!authUser) return setMine([]);
     try {
       const d = await apiFetch<{ submissions: Submission[] }>('/api/submissions');
       setMine(d.submissions);
     } catch {
       setMine([]);
     }
-  }, [firebaseUser]);
+  }, [authUser]);
   useEffect(() => {
     loadMine();
   }, [loadMine]);
@@ -139,7 +139,7 @@ export const QuickValuation: React.FC<{ onOpenPrivacy?: () => void; onOpenDetail
   };
 
   const save = async () => {
-    if (!firebaseUser) {
+    if (!authUser) {
       requestSignIn('Create a free account to save this valuation under your practice nickname.');
       return;
     }
@@ -205,7 +205,7 @@ export const QuickValuation: React.FC<{ onOpenPrivacy?: () => void; onOpenDetail
     }
   };
 
-  const unverified = firebaseUser && !firebaseUser.emailVerified;
+  const unverified = authUser && !authUser.emailVerified;
 
   return (
     <div className="space-y-6 text-left">
@@ -369,7 +369,7 @@ export const QuickValuation: React.FC<{ onOpenPrivacy?: () => void; onOpenDetail
               )}
 
               <button type="button" onClick={save} disabled={busy} className="btn-primary !py-2.5 !px-5 text-sm flex items-center gap-2">
-                <Save className="w-4 h-4" /> {firebaseUser ? 'Save valuation' : 'Create free account to save'}
+                <Save className="w-4 h-4" /> {authUser ? 'Save valuation' : 'Create free account to save'}
               </button>
               {saveMsg && (
                 <p className="text-xs text-emerald-800 flex items-center gap-1.5">
@@ -381,7 +381,7 @@ export const QuickValuation: React.FC<{ onOpenPrivacy?: () => void; onOpenDetail
         )}
       </div>
 
-      {firebaseUser && (
+      {authUser && (
         <div className="bg-white border rounded-[6px] p-6 space-y-3" style={border}>
           <h3 className="text-sm font-bold text-[#26231E]">My saved valuations</h3>
           {mine.length === 0 ? (
