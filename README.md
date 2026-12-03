@@ -85,7 +85,9 @@ Behind Cloud Run or another proxy, set `TRUST_PROXY=1` so the per-IP rate limits
 | `GEMINI_API_KEY` | Every AI feature. Use a key on a paid plan, because the privacy notice says uploads aren't used for training |
 | `VITE_GOOGLE_MAPS_API_KEY` | The regional map (build time; restrict the key to your Netlify domain) |
 | `SQL_HOST`, `SQL_DB_NAME`, `SQL_USER`, `SQL_PASSWORD` | Postgres. The database must accept connections from the internet, because Netlify has no fixed IP addresses |
+| `SQL_PORT` | Optional, default 5432 |
 | `SQL_SSL` | `true` for Supabase, Neon and most hosted Postgres; `no-verify` for Cloud SQL's public IP. Don't connect over the internet without it |
+| `SQL_SSL_CA` | Optional CA certificate (PEM) checked with `SQL_SSL=true`; needed for Supabase (download it under Project Settings > Database) |
 | `FIREBASE_SERVICE_ACCOUNT` | Account deletion (removing Firestore data and the sign-in account). Firebase console > Project settings > Service accounts > Generate new private key, then base64-encode the file (`base64 -i key.json`) and paste the result |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | The sign-up checklist email and monthly emails |
 
