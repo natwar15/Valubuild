@@ -1,6 +1,7 @@
 import React from 'react';
 import { POOL_CONSENT_VERSION } from '../shared/consent';
 import { MIN_CELL_SIZE, POOL_MIN_CONTRIBUTORS } from '../shared/marketStats';
+import { OPERATOR } from '../shared/company';
 
 const border = { borderColor: 'var(--color-border)' };
 
@@ -11,9 +12,9 @@ const H: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 );
 
 /**
- * DRAFT privacy notice. The operator's legal name, contact address and ICO
- * registration number are placeholders and must be filled in, and the text
- * should be reviewed by someone qualified before launch.
+ * DRAFT privacy notice. Company details come from src/shared/company.ts; the
+ * ICO registration number, privacy email and Firebase region are still
+ * placeholders, and the text should be reviewed by someone qualified before launch.
  */
 export const PrivacyNotice: React.FC = () => (
   <div className="bg-white border rounded-[6px] p-6 sm:p-8 text-left text-sm text-[#26231E] leading-relaxed max-w-3xl mx-auto" style={border}>
@@ -24,10 +25,11 @@ export const PrivacyNotice: React.FC = () => (
 
     <H>Who we are</H>
     <p>
-      Valubuild is run by <strong>Smile Oasis Limited</strong>, a company registered in England and Wales (company
-      number 16025728), registered office Chester House, Lloyd Drive, Cheshire Oaks Business Park, Ellesmere Port,
-      Cheshire, CH65 9HQ. We are the controller of the personal data described here. ICO registration{' '}
-      <strong>[number]</strong>. Contact us about your data at <strong>[privacy email]</strong>.
+      Valubuild is a product of <strong>{OPERATOR.legalName}</strong>, a company registered in {OPERATOR.registeredIn}{' '}
+      (company number {OPERATOR.companyNumber}), registered office {OPERATOR.registeredOffice}. {OPERATOR.legalName} is
+      the controller of the personal data described here. ICO registration{' '}
+      <strong>{OPERATOR.icoRegistration ?? '[number]'}</strong>. Contact us about your data at{' '}
+      <strong>{OPERATOR.contactEmail ?? '[privacy email]'}</strong>.
     </p>
 
     <H>Using the site without an account</H>

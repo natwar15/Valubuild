@@ -4,6 +4,8 @@ Exit valuations for UK dental practices. A practice owner enters their practice'
 
 Around that core the app has regional benchmarks, a UK valuation map, valuation history, monthly market updates and email digests, an anonymised national comparison, AI document analysis (upload accounts and the figures are extracted) and a live voice advisor.
 
+Valubuild is a product of Smile Oasis Limited (company number 16025728). The company details shown on the site (footer, privacy notice, terms, emails) come from `src/shared/company.ts`.
+
 All sample practices in the app are fictional and their figures are illustrative.
 
 ## Public market data, quick valuation and the owner pool

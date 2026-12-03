@@ -1,6 +1,12 @@
 # Valubuild monetisation plan
 
-Last updated 27 November 2026. Plans in code: `src/shared/pricing.ts`.
+Last updated 3 December 2026. Plans in code: `src/shared/pricing.ts`.
+
+## Who sells it
+
+Valubuild is a product of Smile Oasis Limited (company number 16025728, England and Wales). Smile Oasis Limited is the contracting party for every paid plan, receives the revenue and referral fees, signs partner and data-sharing agreements, and is the data controller. Company details used on the site live in `src/shared/company.ts`.
+
+Before taking the first payment: register Smile Oasis Limited with the ICO (it is not on the register yet), add a contact and privacy email, have a solicitor review the terms of use (`src/components/TermsOfUse.tsx`, which has no payment, refund or cancellation terms yet), and check with an accountant whether Valubuild revenue changes the company's VAT position or needs its own accounting line.
 
 ## The idea in one line
 
@@ -54,7 +60,7 @@ Introductions can be the biggest single earner, and also carry the most risk. Gr
 - **Lender introductions may be FCA-regulated.** Introducing owners to lenders for commercial loans is usually unregulated, but if any borrower is an individual, sole trader or small partnership, or if Valubuild does more than make an introduction, it can become credit broking that needs FCA authorisation. Get advice before taking lender fees, or work as an introducer appointed representative of an authorised firm.
 - **Business sales.** Introducing sellers to brokers or buyers is generally not FCA-regulated, but agreements should say Valubuild is not acting as an estate or business transfer agent and gives no advice.
 - **Not advice.** Reports and introductions are planning estimates, not regulated financial advice or a formal valuation. Keep this wording on reports and pricing (it is in the pricing footer now).
-- **Data protection.** Sharing an owner's details with a partner is a new purpose. Update the privacy notice, rely on consent, and sign a data-sharing agreement with each partner. The operator company should complete ICO registration first.
+- **Data protection.** Sharing an owner's details with a partner is a new purpose. Update the privacy notice, rely on consent, and sign a data-sharing agreement with each partner. Smile Oasis Limited must complete ICO registration first.
 
 This is a summary for planning, not legal advice. Have a solicitor review the referral agreements and the consent wording before the first paid introduction.
 
