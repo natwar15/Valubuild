@@ -7,7 +7,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import nodemailer from 'nodemailer';
 import { Modality, Type } from '@google/genai';
 import { getGeminiClient } from './src/lib/gemini.ts';
-import { adminAuth } from './src/lib/firebase-admin.ts';
+import { verifyAccessToken } from './src/lib/supabaseAuth.ts';
 import { requireAuth, AuthRequest } from './src/middleware/auth.ts';
 import { registerMarketRoutes } from './src/server/marketRoutes.ts';
 import { registerBrokerDocRoutes } from './src/server/brokerDocRoutes.ts';
@@ -1185,14 +1185,14 @@ Identify nearby dental practices, NHS vs private positioning signals, patient re
             if (typeof msg.idToken !== 'string' || msg.idToken.length === 0) {
               throw new Error('missing token');
             }
-            const decoded = await adminAuth.verifyIdToken(msg.idToken);
+            const decoded = await verifyAccessToken(msg.idToken);
             userLabel = decoded.name || decoded.email || userLabel;
           } catch {
             if (clientWs.readyState === WebSocket.OPEN) {
               clientWs.send(
                 JSON.stringify({
                   type: 'error',
-                  message: 'Sign in with Google to use the live voice advisor.',
+                  message: 'Sign in to use the live voice advisor.',
                 })
               );
             }

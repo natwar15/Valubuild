@@ -12,7 +12,6 @@ import {
 import { Calendar, TrendingUp, Save, LogIn, RefreshCw, CheckCircle2, AlertCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch } from '../lib/api';
-import { syncSnapshotToFirestore } from '../firebase';
 import { formatGbp } from '../utils/valuationEngine';
 import { BankStandardValuationResult, DentalIntakeData } from '../types';
 
@@ -47,7 +46,7 @@ export const PracticeValuationHistory: React.FC<PracticeValuationHistoryProps> =
   activeReportId,
   refreshTrigger = 0,
 }) => {
-  const { firebaseUser, requestSignIn } = useAuth();
+  const { authUser, requestSignIn } = useAuth();
   const [snapshots, setSnapshots] = useState<ValuationSnapshotItem[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [saving, setSaving] = useState<boolean>(false);
@@ -59,7 +58,7 @@ export const PracticeValuationHistory: React.FC<PracticeValuationHistoryProps> =
   const [noteInput, setNoteInput] = useState<string>('Monthly practice valuation review');
 
   const fetchSnapshots = useCallback(async () => {
-    if (!firebaseUser) {
+    if (!authUser) {
       setSnapshots([]);
       return;
     }
@@ -73,7 +72,7 @@ export const PracticeValuationHistory: React.FC<PracticeValuationHistoryProps> =
     } finally {
       setLoading(false);
     }
-  }, [firebaseUser]);
+  }, [authUser]);
 
   useEffect(() => {
     fetchSnapshots();
@@ -81,7 +80,7 @@ export const PracticeValuationHistory: React.FC<PracticeValuationHistoryProps> =
 
   const handleSaveSnapshot = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!firebaseUser) return;
+    if (!authUser) return;
     setSaving(true);
     setError(null);
     setStatusNote(null);
@@ -101,15 +100,6 @@ export const PracticeValuationHistory: React.FC<PracticeValuationHistoryProps> =
       await apiFetch<{ snapshot: ValuationSnapshotItem }>('/api/snapshots', {
         method: 'POST',
         body: JSON.stringify(payload),
-      });
-
-      await syncSnapshotToFirestore({
-        uid: firebaseUser.uid,
-        snapshotMonth: payload.snapshotMonth,
-        practiceLabel: payload.practiceLabel,
-        buyerReadinessScore: payload.buyerReadinessScore,
-        mv1GoodwillGbp: payload.mv1GoodwillGbp,
-        ypMultiple: payload.ypMultiple,
       });
 
       setStatusNote(`Saved ${snapshotMonth} snapshot (${report.buyerReadinessScore}/100 · ${formatGbp(report.mv1MarketValueGoodwill)}).`);
@@ -193,7 +183,7 @@ export const PracticeValuationHistory: React.FC<PracticeValuationHistoryProps> =
       </div>
 
       {/* Auth Gate */}
-      {!firebaseUser ? (
+      {!authUser ? (
         <div className="p-6 rounded-[6px] border bg-[#FAF8F4] flex flex-col sm:flex-row sm:items-center justify-between gap-4" style={{ borderColor: 'var(--color-border)' }}>
           <div>
             <p className="text-sm font-bold text-[#26231E]">

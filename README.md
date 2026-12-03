@@ -34,7 +34,7 @@ Consented introductions to brokers, lenders and buyers (referral fees) and anony
 
 ## Founding-owner sign-up email
 
-The sign-up form saves the email to the Firestore `leads` collection and then calls `POST /api/leads/checklist`, which emails the 12-point buyer-readiness checklist (`src/server/leadEmail.ts`). It needs `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS` and `SMTP_FROM`; without them no email is sent and the form says the checklist will follow later. The endpoint is limited to 5 requests per IP per hour and one email per address per day.
+The sign-up form saves the email via `POST /api/leads` (the `leads` table in Postgres, limited to 10 per IP per hour) and then calls `POST /api/leads/checklist`, which emails the 12-point buyer-readiness checklist (`src/server/leadEmail.ts`). It needs `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS` and `SMTP_FROM`; without them no email is sent and the form says the checklist will follow later. The endpoint is limited to 5 requests per IP per hour and one email per address per day.
 
 ## Stack
 
@@ -43,8 +43,8 @@ The sign-up form saves the email to the Firestore `leads` collection and then ca
 | Front end | React 19, Vite 8, Tailwind CSS 4, Recharts, Google Maps (`@vis.gl/react-google-maps`) |
 | Server | Express (`server.ts`) on port 3000; serves the API and the site (Vite middleware in dev, `dist/` in production) |
 | AI | Google Gemini via `@google/genai`, including a live-voice WebSocket at `/api/live-voice` |
-| Sign-in | Firebase Authentication (Google sign-in); config in `firebase-applet-config.json` |
-| Data | Firestore (leads, user profiles, snapshots; rules in `firestore.rules`) and PostgreSQL via Drizzle ORM (reports, documents, questions, briefings, digests; schema in `src/db/schema.ts`) |
+| Sign-in | Supabase Auth in the same London project as the database (email + password, and Google once switched on in Supabase). Public URL and key in `src/shared/supabaseConfig.ts`; the server checks each access token with Supabase (`src/lib/supabaseAuth.ts`) |
+| Data | PostgreSQL (Supabase, London) via Drizzle ORM: users, reports, snapshots, documents, questions, briefings, digests, leads. Schema in `src/db/schema.ts`. Every table has RLS on with no client grants, so only the server can read or write |
 | Email | Nodemailer over SMTP (optional) |
 
 The valuation maths is deterministic and lives in `src/utils/valuationEngine.ts`; regional benchmark data is in `src/data/ukMarketData.ts`.
@@ -88,10 +88,9 @@ Behind Cloud Run or another proxy, set `TRUST_PROXY=1` so the per-IP rate limits
 | `SQL_PORT` | Optional, default 5432 |
 | `SQL_SSL` | `true` for Supabase, Neon and most hosted Postgres; `no-verify` for Cloud SQL's public IP. Don't connect over the internet without it |
 | `SQL_SSL_CA` | Optional CA certificate (PEM) checked with `SQL_SSL=true`; needed for Supabase (download it under Project Settings > Database) |
-| `FIREBASE_SERVICE_ACCOUNT` | Account deletion (removing Firestore data and the sign-in account). Firebase console > Project settings > Service accounts > Generate new private key, then base64-encode the file (`base64 -i key.json`) and paste the result |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | The sign-up checklist email and monthly emails |
 
-Also add the Netlify domain (and any custom domain) under Firebase console > Authentication > Settings > **Authorized domains**, or sign-in will fail.
+Sign-in needs no extra Netlify variables. In Supabase (project Valubuild), under **Authentication > URL Configuration**, set the Site URL to the live address and add it (and any custom domain) to **Redirect URLs**, or confirmation and reset links will point at localhost. Under **Authentication > Emails > SMTP Settings**, enter the same SMTP details as above: Supabase's built-in email only reaches the project's own team. Account deletion removes the sign-in account with SQL (`delete from auth.users`), which the `postgres` database user is allowed to do.
 
 Netlify Server limits to know about: a response must start within 20 seconds (a long Gemini document analysis could hit this), and outgoing connections idle for 60 seconds are closed (the Postgres pool closes idle connections after 30).
 

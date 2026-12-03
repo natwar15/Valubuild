@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { submitLead } from '../firebase';
+import { submitLead } from '../supabase';
 import { CheckCircle2, Loader2 } from 'lucide-react';
 
 interface CaptureFormProps {

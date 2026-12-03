@@ -1,6 +1,6 @@
-import { and, desc, eq, isNotNull } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, sql } from 'drizzle-orm';
 import { db } from './index.ts';
-import { practiceSubmissions, users, valuationReports } from './schema.ts';
+import { leads, practiceSubmissions, users, valuationReports } from './schema.ts';
 import { AppRegion, PooledComparable, PoolRecord, PracticeType } from '../shared/marketStats.ts';
 
 export type SubmissionInsert = typeof practiceSubmissions.$inferInsert;
@@ -150,4 +150,25 @@ export async function loadPooledComparables(): Promise<PooledComparable[]> {
       valuePctFees: ((r.reportedValueGbp as number) / r.feesGbp) * 100,
     }))
     .filter((r) => r.valuePctFees > 20 && r.valuePctFees < 500);
+}
+
+/** Stores a founding-owner sign-up. */
+export async function insertLead(lead: { email: string; source: string; tier?: string | null }) {
+  await db.insert(leads).values({ email: lead.email, source: lead.source, tier: lead.tier ?? null });
+}
+
+/** Removes founding-owner sign-ups for an email address. Returns how many. */
+export async function deleteLeadsByEmail(email: string) {
+  const rows = await db.delete(leads).where(eq(leads.email, email)).returning({ id: leads.id });
+  return rows.length;
+}
+
+/**
+ * Deletes the Supabase sign-in account itself. Auth lives in the same
+ * database (schema "auth"), and the server's database role may delete from it,
+ * so no extra service key is needed.
+ */
+export async function deleteAuthAccount(uid: string) {
+  const res = await db.execute(sql`delete from auth.users where id = ${uid}::uuid`);
+  return (res.rowCount ?? 0) > 0;
 }

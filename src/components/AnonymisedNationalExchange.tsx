@@ -42,7 +42,7 @@ interface AnonymisedNationalExchangeProps {
 export const AnonymisedNationalExchange: React.FC<AnonymisedNationalExchangeProps> = ({
   refreshTrigger = 0,
 }) => {
-  const { firebaseUser, requestSignIn } = useAuth();
+  const { authUser, requestSignIn } = useAuth();
   const [viewMode, setViewMode] = useState<'national' | 'mine'>('national');
   const [pool, setPool] = useState<PoolSummary | null>(null);
   const [myReports, setMyReports] = useState<PrivateReportItem[]>([]);
@@ -58,7 +58,7 @@ export const AnonymisedNationalExchange: React.FC<AnonymisedNationalExchangeProp
       const poolRes = await apiFetch<{ summary: PoolSummary }>('/api/pool/summary');
       setPool(poolRes.summary);
 
-      if (firebaseUser) {
+      if (authUser) {
         const myRes = await apiFetch<{ reports: PrivateReportItem[] }>('/api/reports');
         setMyReports(myRes.reports || []);
       } else {
@@ -69,7 +69,7 @@ export const AnonymisedNationalExchange: React.FC<AnonymisedNationalExchangeProp
     } finally {
       setLoading(false);
     }
-  }, [firebaseUser]);
+  }, [authUser]);
 
   useEffect(() => {
     loadData();
@@ -191,7 +191,7 @@ export const AnonymisedNationalExchange: React.FC<AnonymisedNationalExchangeProp
         {/* VIEW B: USER'S OWN PRIVATE REPORTS */}
         {viewMode === 'mine' && (
           <div>
-            {!firebaseUser ? (
+            {!authUser ? (
               <div className="p-6 rounded-[6px] border bg-[#FAF8F4] flex flex-col sm:flex-row sm:items-center justify-between gap-4" style={{ borderColor: 'var(--color-border)' }}>
                 <div>
                   <p className="text-sm font-bold text-[#26231E]">

@@ -30,6 +30,8 @@ import { POOL_CONSENT_VERSION } from '../shared/consent.ts';
 import {
   createSubmission,
   deleteSubmission,
+  deleteAuthAccount,
+  deleteLeadsByEmail,
   deleteUserAndData,
   listUserSubmissions,
   loadPoolRecords,
@@ -38,9 +40,7 @@ import {
   setSubmissionSharing,
 } from '../db/poolQueries.ts';
 import { getOrCreateUser } from '../db/queries.ts';
-import { adminAuth } from '../lib/firebase-admin.ts';
-import { getFirestore } from 'firebase-admin/firestore';
-import firebaseConfig from '../../firebase-applet-config.json';
+import { forgetUser } from '../lib/supabaseAuth.ts';
 
 // --- tiny per-IP rate limiter for the public endpoints ----------------------
 const hits = new Map<string, { count: number; resetAt: number }>();
@@ -295,38 +295,25 @@ export function registerMarketRoutes(app: Express) {
       const uid = req.user!.uid;
       await deleteUserAndData(uid);
       invalidatePool();
-      // Best effort: the Firestore mirror and the sign-in account. Needs server
-      // credentials (automatic on Google Cloud); the browser retries the account
-      // deletion itself if this part fails.
-      let firestoreDeleted = false;
-      let authDeleted = false;
-      try {
-        const fs = getFirestore(firebaseConfig.firestoreDatabaseId);
-        await fs.recursiveDelete(fs.doc(`users/${uid}`));
-        firestoreDeleted = true;
-      } catch (e) {
-        console.warn('Firestore erase skipped:', (e as Error).message);
-      }
-      // Founding-owner sign-ups (the "leads" collection) are keyed by email, not uid.
+      // Founding-owner sign-ups are keyed by email, not uid.
       let leadsDeleted = 0;
       const email = (req.user!.email || '').trim().toLowerCase();
       if (email && req.user!.email_verified) {
         try {
-          const fs = getFirestore(firebaseConfig.firestoreDatabaseId);
-          const snap = await fs.collection('leads').where('email', '==', email).get();
-          await Promise.all(snap.docs.map((d) => d.ref.delete()));
-          leadsDeleted = snap.size;
+          leadsDeleted = await deleteLeadsByEmail(email);
         } catch (e) {
           console.warn('Lead erase skipped:', (e as Error).message);
         }
       }
+      // Finally the sign-in account itself (Supabase Auth, same London database).
+      let authDeleted = false;
       try {
-        await adminAuth.deleteUser(uid);
-        authDeleted = true;
+        authDeleted = await deleteAuthAccount(uid);
+        forgetUser(uid);
       } catch (e) {
         console.warn('Auth user delete skipped:', (e as Error).message);
       }
-      res.json({ deleted: true, firestoreDeleted, authDeleted, leadsDeleted });
+      res.json({ deleted: true, authDeleted, leadsDeleted });
     } catch (err) {
       console.error('DELETE /api/me error:', err);
       res.status(500).json({ error: 'Unable to delete your data. Please contact us.' });

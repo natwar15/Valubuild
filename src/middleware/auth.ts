@@ -1,9 +1,8 @@
 import { Request, Response, NextFunction } from 'express';
-import { DecodedIdToken } from 'firebase-admin/auth';
-import { adminAuth } from '../lib/firebase-admin.ts';
+import { verifyAccessToken, VerifiedUser } from '../lib/supabaseAuth.ts';
 
 export interface AuthRequest extends Request {
-  user?: DecodedIdToken;
+  user?: VerifiedUser;
 }
 
 export const requireAuth = async (
@@ -18,11 +17,10 @@ export const requireAuth = async (
 
   const token = authHeader.split('Bearer ')[1];
   try {
-    const decodedToken = await adminAuth.verifyIdToken(token);
-    req.user = decodedToken;
+    req.user = await verifyAccessToken(token);
     next();
   } catch (error) {
-    console.error('Error verifying Firebase ID token:', error);
+    console.error('Sign-in token check failed:', (error as Error).message);
     return res.status(401).json({ error: 'Unauthorized: Session expired or invalid token.' });
   }
 };
@@ -36,8 +34,7 @@ export const optionalAuth = async (
   if (authHeader && authHeader.startsWith('Bearer ')) {
     const token = authHeader.split('Bearer ')[1];
     try {
-      const decodedToken = await adminAuth.verifyIdToken(token);
-      req.user = decodedToken;
+      req.user = await verifyAccessToken(token);
     } catch {
       // Proceed unauthenticated for public endpoints
     }

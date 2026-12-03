@@ -145,7 +145,7 @@ const NumInput: React.FC<{ value: unknown; onChange: (v: number | null) => void;
 );
 
 export const BrokerDocumentPack: React.FC<Props> = ({ current, onApply }) => {
-  const { firebaseUser, requestSignIn } = useAuth();
+  const { authUser, requestSignIn } = useAuth();
   const [docs, setDocs] = useState<Record<BrokerDocType, DocState>>({
     accounts: { status: 'todo' },
     nhs_schedule: { status: current.practiceType === 'Private Practice' || current.practiceType === 'Specialist Practice' ? 'not_applicable' : 'todo' },
@@ -178,7 +178,7 @@ export const BrokerDocumentPack: React.FC<Props> = ({ current, onApply }) => {
   const handleUpload = async (t: BrokerDocType, file: File | undefined) => {
     if (!file) return;
     if (file.size > 6 * 1024 * 1024) return update(t, { error: 'File must be under 6 MB.' });
-    if (!firebaseUser) {
+    if (!authUser) {
       requestSignIn();
       return;
     }
@@ -241,7 +241,7 @@ export const BrokerDocumentPack: React.FC<Props> = ({ current, onApply }) => {
           <input type="checkbox" checked={keepCopy} onChange={(e) => setKeepCopy(e.target.checked)} />
           Keep a private copy of documents I upload (you can delete them at any time)
         </label>
-        {!firebaseUser && (
+        {!authUser && (
           <button type="button" onClick={() => requestSignIn()} className="btn-primary !py-2 !px-3 text-xs mt-3 inline-flex items-center gap-2">
             <LogIn className="w-3.5 h-3.5" /> Sign in to upload documents (typing figures in works without an account)
           </button>
@@ -462,15 +462,15 @@ const DocFigureForm: React.FC<{
 
 /** Documents the owner chose to keep, with delete. Shown only when signed in and there are some. */
 const KeptDocuments: React.FC = () => {
-  const { firebaseUser } = useAuth();
+  const { authUser } = useAuth();
   const [list, setList] = useState<Array<{ id: number; docType: string; fileName: string; createdAt: string }> | null>(null);
   React.useEffect(() => {
-    if (!firebaseUser) return;
+    if (!authUser) return;
     apiFetch<{ documents: typeof list }>('/api/broker-docs/kept')
       .then((r) => setList(r.documents ?? []))
       .catch(() => setList([]));
-  }, [firebaseUser]);
-  if (!firebaseUser || !list || list.length === 0) return null;
+  }, [authUser]);
+  if (!authUser || !list || list.length === 0) return null;
   const remove = async (id: number) => {
     await apiFetch(`/api/broker-docs/kept/${id}`, { method: 'DELETE' });
     setList((l) => (l ?? []).filter((d) => d.id !== id));

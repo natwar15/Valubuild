@@ -258,3 +258,16 @@ export const marketDataFiles = pgTable('market_data_files', {
   content: text('content').notNull(),
   updatedAt: timestamp('updated_at').defaultNow().notNull(),
 });
+
+/**
+ * Founding-owner sign-ups ("join the list" forms). Written only by the server
+ * (POST /api/leads); RLS is on with no client grants. Removed with the account
+ * when someone deletes it, and on request.
+ */
+export const leads = pgTable('leads', {
+  id: serial('id').primaryKey(),
+  email: text('email').notNull(),
+  source: text('source').notNull(),
+  tier: text('tier'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});

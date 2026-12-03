@@ -1,11 +1,12 @@
 import type { Express, Request, Response } from 'express';
 import nodemailer from 'nodemailer';
 import { OPERATOR_DISCLOSURE } from '../shared/company.ts';
+import { insertLead } from '../db/poolQueries.ts';
 
 /**
  * Sends the 12-point buyer-readiness checklist promised on the founding-owner
- * sign-up form. The lead itself is still written to Firestore by the browser;
- * this endpoint only sends the email.
+ * sign-up form. The sign-up itself is stored by POST /api/leads (London
+ * database); this endpoint only sends the email.
  *
  * Needs SMTP_HOST, SMTP_USER and SMTP_PASS (and ideally SMTP_FROM). Without
  * them it answers { sent: false } and the form tells the visitor we'll email
@@ -120,7 +121,39 @@ function prune(now: number) {
   if (recentlySent.size > 5000) for (const [k, t] of recentlySent) if (now - t > PER_ADDRESS_MS) recentlySent.delete(k);
 }
 
+const leadHits = new Map<string, { count: number; resetAt: number }>();
+const LEAD_IP_MAX = 10;
+
 export function registerLeadRoutes(app: Express) {
+  /** Founding-owner sign-up, stored server-side. Public, so rate-limited per IP. */
+  app.post('/api/leads', async (req: Request, res: Response) => {
+    const email = String(req.body?.email ?? '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+      return res.status(400).json({ error: 'Please enter a valid email address.' });
+    }
+    const source = String(req.body?.source ?? 'unknown').slice(0, 100);
+    const tierRaw = req.body?.tier;
+    const tier = typeof tierRaw === 'string' && tierRaw.trim() ? tierRaw.trim().slice(0, 50) : null;
+
+    const now = Date.now();
+    const ip = req.ip || 'unknown';
+    const h = leadHits.get(ip);
+    if (!h || h.resetAt < now) {
+      leadHits.set(ip, { count: 1, resetAt: now + IP_WINDOW_MS });
+      if (leadHits.size > 5000) for (const [k, v] of leadHits) if (v.resetAt < now) leadHits.delete(k);
+    } else if (++h.count > LEAD_IP_MAX) {
+      return res.status(429).json({ error: 'Too many requests, please try later.' });
+    }
+
+    try {
+      await insertLead({ email, source, tier });
+      res.json({ success: true });
+    } catch (err) {
+      console.error('Lead insert failed:', (err as Error).message);
+      res.status(500).json({ error: 'Unable to register right now. Please try again.' });
+    }
+  });
+
   app.post('/api/leads/checklist', async (req: Request, res: Response) => {
     const email = String(req.body?.email ?? '').trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
