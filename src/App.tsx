@@ -48,6 +48,8 @@ import { LiveVoiceAdvisor } from './components/LiveVoiceAdvisor';
 import { MarketDataExplorer } from './components/MarketDataExplorer';
 import { QuickValuation } from './components/QuickValuation';
 import { PrivacyNotice } from './components/PrivacyNotice';
+import { TermsOfUse } from './components/TermsOfUse';
+import { OPERATOR } from './shared/company';
 import { AuthModal } from './components/AuthModal';
 import { useAuth } from './context/AuthContext';
 import { calculateDentalValuation, formatGbp } from './utils/valuationEngine';
@@ -58,6 +60,7 @@ type ActiveView =
   | 'market-data'
   | 'quick-value'
   | 'privacy'
+  | 'terms'
   | 'intake'
   | 'documents'
   | 'monthly-news'
@@ -372,6 +375,12 @@ export default function App() {
         {activeView === 'privacy' && (
           <div className="px-4 sm:px-6 py-10">
             <PrivacyNotice />
+          </div>
+        )}
+
+        {activeView === 'terms' && (
+          <div className="px-4 sm:px-6 py-10">
+            <TermsOfUse onOpenPrivacy={() => setActiveView('privacy')} />
           </div>
         )}
 
@@ -1491,7 +1500,7 @@ export default function App() {
           <div className="flex flex-col sm:flex-row items-center gap-4 text-left">
             <Logo size={24} />
             <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
-              © 2026 Valubuild UK Ltd. Confidential practice valuation intelligence for British dental practice principals.
+              © 2026 {OPERATOR.legalName}. Confidential practice valuation intelligence for British dental practice principals.
             </span>
           </div>
 
@@ -1514,6 +1523,9 @@ export default function App() {
             <button onClick={() => setActiveView('privacy')} className="hover:underline">
               Privacy
             </button>
+            <button onClick={() => setActiveView('terms')} className="hover:underline">
+              Terms
+            </button>
             <button
               onClick={() => setShareKitOpen(true)}
               className="font-semibold hover:underline"
@@ -1523,6 +1535,14 @@ export default function App() {
             </button>
           </div>
         </div>
+        <p
+          className="mx-auto mt-6 text-[11px] leading-relaxed text-center sm:text-left"
+          style={{ maxWidth: 'var(--max-width)', color: 'var(--color-text-muted)' }}
+        >
+          Valubuild is a product of {OPERATOR.legalName}, registered in {OPERATOR.registeredIn}, company number{' '}
+          {OPERATOR.companyNumber}. Registered office: {OPERATOR.registeredOffice}. Valuations are planning estimates,
+          not a formal valuation or financial advice.
+        </p>
       </footer>
 
       {/* Modals */}

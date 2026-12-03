@@ -1,5 +1,6 @@
 import type { Express, Request, Response } from 'express';
 import nodemailer from 'nodemailer';
+import { OPERATOR_DISCLOSURE } from '../shared/company.ts';
 
 /**
  * Sends the 12-point buyer-readiness checklist promised on the founding-owner
@@ -90,6 +91,7 @@ export function checklistEmail(): { subject: string; html: string; text: string 
   <ol style="font-family:sans-serif;font-size:14px;line-height:1.5;padding-left:20px;">${items}</ol>
   <p style="font-family:sans-serif;font-size:14px;line-height:1.6;">When you're ready, get a quick valuation range on the site, then save it under a nickname to track it over time.</p>
   <p style="font-family:sans-serif;font-size:11px;color:#6B6459;margin-top:24px;border-top:1px solid #E2DBD0;padding-top:12px;">You're receiving this because you signed up at Valubuild. Reply to this email to unsubscribe or to ask us to delete your email address.</p>
+  <p style="font-family:sans-serif;font-size:11px;color:#6B6459;margin:8px 0 0 0;">${escapeHtml(OPERATOR_DISCLOSURE)}</p>
 </div></body></html>`;
   const text = [
     'Your buyer-readiness checklist',
@@ -99,6 +101,8 @@ export function checklistEmail(): { subject: string; html: string; text: string 
     ...READINESS_CHECKLIST.map((c, i) => `${i + 1}. ${c.title}\n   ${c.detail}`),
     '',
     'Reply to this email to unsubscribe or to ask us to delete your email address.',
+    '',
+    OPERATOR_DISCLOSURE,
   ].join('\n');
   return { subject, html, text };
 }
