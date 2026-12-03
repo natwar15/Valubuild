@@ -9,6 +9,7 @@ import { Modality, Type } from '@google/genai';
 import { getGeminiClient } from './src/lib/gemini.ts';
 import { verifyAccessToken } from './src/lib/supabaseAuth.ts';
 import { requireAuth, AuthRequest } from './src/middleware/auth.ts';
+import { keepAlive } from './src/middleware/keepAlive.ts';
 import { registerMarketRoutes } from './src/server/marketRoutes.ts';
 import { registerBrokerDocRoutes } from './src/server/brokerDocRoutes.ts';
 import { registerLeadRoutes } from './src/server/leadEmail.ts';
@@ -341,7 +342,7 @@ async function startServer() {
     }
   });
 
-  app.post('/api/ai/analyze-document', requireAuth, async (req: AuthRequest, res) => {
+  app.post('/api/ai/analyze-document', requireAuth, keepAlive(), async (req: AuthRequest, res) => {
     try {
       const uid = req.user!.uid;
       const email = req.user!.email || `${uid}@valubuild.uk`;
@@ -578,7 +579,7 @@ Perform a forensic valuation diligence extraction:
     }
   });
 
-  app.post('/api/ai/answer-question', requireAuth, async (req: AuthRequest, res) => {
+  app.post('/api/ai/answer-question', requireAuth, keepAlive(), async (req: AuthRequest, res) => {
     try {
       const uid = req.user!.uid;
       const email = req.user!.email || `${uid}@valubuild.uk`;
@@ -752,7 +753,7 @@ Evaluate how this answer refines the valuation:
     }
   });
 
-  app.post('/api/ai/monthly-market-update', requireAuth, async (req: AuthRequest, res) => {
+  app.post('/api/ai/monthly-market-update', requireAuth, keepAlive(), async (req: AuthRequest, res) => {
     try {
       const ai = getGeminiClient();
       const monthKey = getCurrentMonthKey();
@@ -1074,7 +1075,7 @@ Return:
   // =========================================================================
   // 7. GOOGLE MAPS GROUNDING — LOCAL CATCHMENT & COMPETITOR ANALYSIS
   // =========================================================================
-  app.post('/api/ai/catchment-intelligence', requireAuth, async (req: AuthRequest, res) => {
+  app.post('/api/ai/catchment-intelligence', requireAuth, keepAlive(), async (req: AuthRequest, res) => {
     try {
       const { region, locationQuery, latitude, longitude } = req.body || {};
       const lat = Number(latitude);

@@ -25,6 +25,11 @@ export async function apiFetch<T = unknown>(
   if (!response.ok) {
     throw new Error(data.error || `Request failed (${response.status})`);
   }
+  // Long AI requests answer 200 straight away (see keepAlive middleware) and
+  // report a failure in the body instead.
+  if (data && typeof data === 'object' && (data as { failed?: unknown }).failed === true) {
+    throw new Error((data as { error?: string }).error || 'Request failed.');
+  }
 
   return data as T;
 }
