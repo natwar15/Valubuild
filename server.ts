@@ -10,6 +10,8 @@ import { getGeminiClient } from './src/lib/gemini.ts';
 import { verifyAccessToken } from './src/lib/supabaseAuth.ts';
 import { requireAuth, AuthRequest } from './src/middleware/auth.ts';
 import { keepAlive } from './src/middleware/keepAlive.ts';
+import { dailyQuota } from './src/middleware/userQuota.ts';
+import { securityHeaders } from './src/middleware/securityHeaders.ts';
 import { registerMarketRoutes } from './src/server/marketRoutes.ts';
 import { registerBrokerDocRoutes } from './src/server/brokerDocRoutes.ts';
 import { registerLeadRoutes } from './src/server/leadEmail.ts';
@@ -82,6 +84,8 @@ function extractSafeHttpUrl(url: unknown): string | null {
 
 async function startServer() {
   const app = express();
+  app.disable('x-powered-by');
+  app.use(securityHeaders);
   const server = http.createServer(app);
   // Per-IP rate limits need the client's address. Behind Cloud Run or a load
   // balancer set TRUST_PROXY=1 so Express reads it from X-Forwarded-For.
@@ -343,7 +347,7 @@ async function startServer() {
     }
   });
 
-  app.post('/api/ai/analyze-document', requireAuth, keepAlive(), async (req: AuthRequest, res) => {
+  app.post('/api/ai/analyze-document', requireAuth, dailyQuota('ai'), keepAlive(), async (req: AuthRequest, res) => {
     try {
       const uid = req.user!.uid;
       const email = req.user!.email || `${uid}@valubuild.uk`;
@@ -573,14 +577,12 @@ Perform a forensic valuation diligence extraction:
       console.error('POST /api/ai/analyze-document error:', error);
       res.status(500).json({
         error:
-          error instanceof Error
-            ? `Document intelligence failed: ${error.message}`
-            : 'Unable to analyse document.',
+          'Document intelligence failed. Please try again.',
       });
     }
   });
 
-  app.post('/api/ai/answer-question', requireAuth, keepAlive(), async (req: AuthRequest, res) => {
+  app.post('/api/ai/answer-question', requireAuth, dailyQuota('ai'), keepAlive(), async (req: AuthRequest, res) => {
     try {
       const uid = req.user!.uid;
       const email = req.user!.email || `${uid}@valubuild.uk`;
@@ -754,7 +756,7 @@ Evaluate how this answer refines the valuation:
     }
   });
 
-  app.post('/api/ai/monthly-market-update', requireAuth, keepAlive(), async (req: AuthRequest, res) => {
+  app.post('/api/ai/monthly-market-update', requireAuth, dailyQuota('market_scan'), keepAlive(), async (req: AuthRequest, res) => {
     try {
       const ai = getGeminiClient();
       const monthKey = getCurrentMonthKey();
@@ -904,9 +906,7 @@ Return:
       console.error('POST /api/ai/monthly-market-update error:', error);
       res.status(500).json({
         error:
-          error instanceof Error
-            ? `Monthly market intelligence failed: ${error.message}`
-            : 'Unable to run monthly UK market update.',
+          'Monthly market intelligence failed. Please try again.',
       });
     }
   });
@@ -924,7 +924,7 @@ Return:
     }
   });
 
-  app.post('/api/email/send-monthly-digest', requireAuth, async (req: AuthRequest, res) => {
+  app.post('/api/email/send-monthly-digest', requireAuth, dailyQuota('email'), async (req: AuthRequest, res) => {
     try {
       const uid = req.user!.uid;
       const email = req.user!.email || `${uid}@valubuild.uk`;
@@ -1076,7 +1076,7 @@ Return:
   // =========================================================================
   // 7. GOOGLE MAPS GROUNDING — LOCAL CATCHMENT & COMPETITOR ANALYSIS
   // =========================================================================
-  app.post('/api/ai/catchment-intelligence', requireAuth, keepAlive(), async (req: AuthRequest, res) => {
+  app.post('/api/ai/catchment-intelligence', requireAuth, dailyQuota('ai'), keepAlive(), async (req: AuthRequest, res) => {
     try {
       const { region, locationQuery, latitude, longitude } = req.body || {};
       const lat = Number(latitude);
@@ -1143,9 +1143,7 @@ Identify nearby dental practices, NHS vs private positioning signals, patient re
       console.error('POST /api/ai/catchment-intelligence error:', error);
       res.status(500).json({
         error:
-          error instanceof Error
-            ? `Local catchment analysis failed: ${error.message}`
-            : 'Unable to run local catchment intelligence.',
+          'Local catchment analysis failed. Please try again.',
       });
     }
   });
@@ -1321,7 +1319,7 @@ Current practice context: ${practiceContext}`,
             JSON.stringify({
               type: 'error',
               message:
-                error instanceof Error ? error.message : 'Unable to start voice advisor session.',
+                'Unable to start voice advisor session.',
             })
           );
         }

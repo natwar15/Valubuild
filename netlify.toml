@@ -14,6 +14,24 @@
   # Frankfurt: the closest region to UK users, and keeps processing in the EU.
   region = "fra"
 
+# Security headers for every page.
+# The enforced policy blocks framing (clickjacking), plugins and form/base
+# hijacking. The full script/connect allowlist runs in report-only mode first
+# so a missed Google Maps or Supabase host can't break the live site; once the
+# browser console shows no "Report Only" violations, rename that header to
+# Content-Security-Policy.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    Strict-Transport-Security = "max-age=31536000; includeSubDomains"
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), geolocation=(self), microphone=(self), payment=(), usb=()"
+    Cross-Origin-Opener-Policy = "same-origin-allow-popups"
+    Content-Security-Policy = "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests"
+    Content-Security-Policy-Report-Only = "default-src 'self'; script-src 'self' 'unsafe-eval' blob: https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.ggpht.com https://*.googleusercontent.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.ggpht.com https://*.googleusercontent.com; connect-src 'self' https://ufvgpivzakkrzvsfeoix.supabase.co wss://ufvgpivzakkrzvsfeoix.supabase.co https://*.googleapis.com https://*.google.com https://*.gstatic.com data: blob:; worker-src 'self' blob:; frame-src https://*.google.com; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
+
 # Long-cache the hashed build assets.
 [[headers]]
   for = "/assets/*"
