@@ -16,6 +16,7 @@
 import type { Express } from 'express';
 import { Type } from '@google/genai';
 import { requireAuth, AuthRequest } from '../middleware/auth.ts';
+import { dailyQuota } from '../middleware/userQuota.ts';
 import { getGeminiClient } from '../lib/gemini.ts';
 import { getOrCreateUser } from '../db/queries.ts';
 import { deleteKeptDocument, keepDocument, listKeptDocuments } from '../db/keptDocumentQueries.ts';
@@ -145,7 +146,7 @@ function safeMime(mimeType: unknown): string {
 }
 
 export function registerBrokerDocRoutes(app: Express) {
-  app.post('/api/broker-docs/extract', requireAuth, keepAlive(), async (req: AuthRequest, res) => {
+  app.post('/api/broker-docs/extract', requireAuth, dailyQuota('ai'), keepAlive(), async (req: AuthRequest, res) => {
     const { docType, fileName, mimeType, textContent, fileBase64, keepCopy } = req.body || {};
     if (!isBrokerDocType(docType)) return res.status(400).json({ error: 'Unknown document type.' });
     if (!textContent && !fileBase64) return res.status(400).json({ error: 'Upload a file or paste the document text.' });
