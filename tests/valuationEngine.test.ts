@@ -131,3 +131,54 @@ test('back-test against broker listings', { skip: cases ? false : 'no listings_a
     assert.ok(s.medianRatio >= 0.9 && s.medianRatio <= 1.1, `${name} bias ${s.medianRatio}`);
   }
 });
+
+// ---------------------------------------------------------------------------
+// What-if sliders
+// ---------------------------------------------------------------------------
+import { sensitivityBaseline, sensitivityGoodwill, applySensitivity } from '../src/utils/valuationEngine.ts';
+
+const sliderCases: Array<[string, DentalIntakeData]> = [
+  ['estimated profit', practice()],
+  ['typed owner profit', practice({ adjustedEbitda: 180000, ebitdaBasis: 'owner_operated' })],
+  ['cost split', practice({ materialsAndLabCostPercent: 15, directAssociateTherapistCostPercent: 40, staffWagesPa: 110000 })],
+  ['associate-led, clawback', practice({ adjustedEbitda: 120000, ebitdaBasis: 'associate_led', principalChairHoursPerWeek: 8, clawbackAmount: 20000 })],
+];
+
+test('sliders left at their starting values give exactly the headline valuation', () => {
+  for (const [name, d] of sliderCases) {
+    const base = calculateDentalValuation(d).mv1MarketValueGoodwill;
+    assert.equal(sensitivityGoodwill(d, {}), base, name);
+    assert.equal(sensitivityGoodwill(d, sensitivityBaseline(d)), base, name);
+  }
+});
+
+test('each slider moves the valuation the expected way', () => {
+  for (const [name, d] of sliderCases) {
+    const b = sensitivityBaseline(d);
+    const base = sensitivityGoodwill(d, {});
+    const up = (k: keyof typeof b, v: number) => sensitivityGoodwill(d, { [k]: v });
+    assert.ok(up('feeIncome', b.feeIncome * 1.2) > base, `${name}: more fees`);
+    assert.ok(up('profit', b.profit * 1.2) > base, `${name}: more profit`);
+    assert.ok(up('associateCostPct', b.associateCostPct + 5) < base, `${name}: dearer associates`);
+    assert.ok(up('materialsLabPct', b.materialsLabPct + 5) < base, `${name}: dearer materials`);
+    assert.ok(up('staffWages', b.staffWages + 40000) < base, `${name}: higher wages`);
+    assert.ok(up('udaRate', b.udaRate + 4) > base, `${name}: better UDA rate`);
+    assert.ok(up('utilisationPct', b.utilisationPct + 10) > base, `${name}: fuller chairs`);
+    assert.ok(up('planIncome', d.turnover * 0.4) >= base, `${name}: more plan income`);
+    assert.ok(up('clawback', b.clawback + 30000) < base, `${name}: more clawback`);
+  }
+});
+
+test('profit slider is valued at the same multiple as the headline', () => {
+  const d = practice({ adjustedEbitda: 200000, ebitdaBasis: 'owner_operated' });
+  const base = sensitivityGoodwill(d, {});
+  const plus = sensitivityGoodwill(d, { profit: 220000 });
+  near(plus - base, base / 10, 15, '10% more profit is ~10% more value');
+});
+
+test('moving the NHS share across 70% reclassifies the practice', () => {
+  const d = practice();
+  assert.equal(applySensitivity(d, { nhsSharePct: 85 }).practiceType, 'NHS Practice');
+  assert.equal(applySensitivity(d, { nhsSharePct: 10 }).practiceType, 'Private Practice');
+  assert.equal(applySensitivity(d, { nhsSharePct: 45 }).practiceType, 'Mixed Practice');
+});

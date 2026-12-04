@@ -3,13 +3,17 @@ import { UK_REGIONAL_BENCHMARKS, UK_NATIONAL_AVERAGES } from '../data/ukMarketDa
 import {
   ASSOCIATE_LED_FULL_WEIGHT_AT_HOURS,
   ASSOCIATE_LED_MULTIPLE,
+  CLAWBACK_RECOVERY_MARGIN,
   DEFAULT_OWNER_MARGIN,
   DRIVER_FACTORS,
+  FEE_CONTRIBUTION_MARGIN,
   GOODWILL_PCT_OF_FEES,
+  NHS_PRACTICE_MIN_SHARE,
   OWNER_OPERATED_FULL_WEIGHT_AT_HOURS,
   OWNER_OPERATED_MULTIPLE,
   PRINCIPAL_HOURS_PER_SURGERY,
   PRINCIPAL_REPLACEMENT_PAY_RATE,
+  PRIVATE_PRACTICE_MAX_NHS_SHARE,
   REGION_FACTOR,
   VALUATION_RANGE,
   surgeryFactor,
@@ -198,6 +202,165 @@ function costBreakdown(data: DentalIntakeData, effectiveIncome: number) {
   return { costOfSales, grossProfit, totalAdminExpenses: staffWages + otherOverheads };
 }
 
+// ---------------------------------------------------------------------------
+// What-if sliders: move one input, re-run this engine, show the £ change.
+// ---------------------------------------------------------------------------
+
+/** The inputs the what-if sliders move. All £ figures are per year. */
+export interface SensitivityInputs {
+  feeIncome: number;
+  /** Profit on the practice's own basis (typed, from costs, or estimated). */
+  profit: number;
+  associateCostPct: number;
+  materialsLabPct: number;
+  staffWages: number;
+  planIncome: number;
+  nhsSharePct: number;
+  udaRate: number;
+  clawback: number;
+  principalHours: number;
+  utilisationPct: number;
+}
+
+export type SensitivityKey = keyof SensitivityInputs;
+
+const hasCostSplit = (d: DentalIntakeData) =>
+  (d.materialsAndLabCostPercent || 0) > 0 || (d.directAssociateTherapistCostPercent || 0) > 0;
+
+/** Profit the engine values today, on the practice's own basis. */
+function statedProfit(data: DentalIntakeData, core: CoreValuation): number {
+  return core.basis === 'owner_operated' ? core.ownerEbitda : core.associateEbitda;
+}
+
+function nhsShareOf(data: DentalIntakeData): number {
+  const turnover = Math.max(data.turnover, 1);
+  const nhs = data.nhsAnnualValue > 0 ? data.nhsAnnualValue : (data.udaRate || 0) * (data.udaRequirement || 0);
+  if (nhs > 0) return Math.round(clamp((nhs / turnover) * 100, 0, 100));
+  const byType: Record<string, number> = { 'NHS Practice': 80, 'Mixed Practice': 50, 'Private Practice': 5, 'Specialist Practice': 0 };
+  return byType[data.practiceType] ?? 0;
+}
+
+function typeForNhsShare(share: number): DentalIntakeData['practiceType'] {
+  if (share >= NHS_PRACTICE_MIN_SHARE) return 'NHS Practice';
+  if (share <= PRIVATE_PRACTICE_MAX_NHS_SHARE) return 'Private Practice';
+  return 'Mixed Practice';
+}
+
+/** Today's value of every slider, read from the intake. */
+export function sensitivityBaseline(data: DentalIntakeData): SensitivityInputs {
+  const core = valueGoodwill(data);
+  return {
+    feeIncome: Math.max(data.turnover, 100000),
+    profit: statedProfit(data, core),
+    associateCostPct: data.directAssociateTherapistCostPercent || 38,
+    materialsLabPct: data.materialsAndLabCostPercent || 16,
+    staffWages: data.staffWagesPa || Math.round(core.effectiveIncome * 0.18),
+    planIncome: data.privatePlanTurnover || 0,
+    nhsSharePct: nhsShareOf(data),
+    udaRate: data.udaRate || 0,
+    clawback: Math.max(data.clawbackAmount || 0, 0),
+    principalHours: data.principalChairHoursPerWeek ?? 20,
+    utilisationPct: Math.max(data.surgeryChairUtilisationPercent || 70, 20),
+  };
+}
+
+/**
+ * The intake with the slider values applied. The profit basis and the profit
+ * figure are pinned, and each slider moves that profit by its own effect, so
+ * that a slider left where it started changes nothing.
+ */
+export function applySensitivity(data: DentalIntakeData, changes: Partial<SensitivityInputs>): DentalIntakeData {
+  const core = valueGoodwill(data);
+  const b = sensitivityBaseline(data);
+  const v: SensitivityInputs = { ...b, ...changes };
+  const moved = (k: SensitivityKey) => v[k] !== b[k];
+  if (!(Object.keys(b) as SensitivityKey[]).some(moved)) return { ...data, ebitdaBasis: core.basis };
+
+  // Profit kept from each extra £1 of fees: the practice's own variable-cost
+  // margin when it gave a cost split, else FEE_CONTRIBUTION_MARGIN.
+  const variableMargin = (assocPct: number, matPct: number) =>
+    hasCostSplit(data) ? clamp(1 - (assocPct + matPct) / 100, 0, 1) : FEE_CONTRIBUTION_MARGIN;
+  const margin = variableMargin(b.associateCostPct, b.materialsLabPct);
+
+  let profit = v.profit;
+  const d: DentalIntakeData = { ...data, ebitdaBasis: core.basis };
+
+  // Fees: same mix, more or less of it. Utilisation: extra fees pro rata.
+  let fees = b.feeIncome;
+  if (moved('feeIncome') || moved('utilisationPct')) {
+    fees = Math.round(v.feeIncome * (v.utilisationPct / b.utilisationPct));
+    const scale = fees / b.feeIncome;
+    d.turnover = fees;
+    d.nhsAnnualValue = Math.round((data.nhsAnnualValue || 0) * scale);
+    d.privateFpiTurnover = Math.round((data.privateFpiTurnover || 0) * scale);
+    d.privatePlanTurnover = Math.round((data.privatePlanTurnover || 0) * scale);
+    d.specialistReferralTurnover = Math.round((data.specialistReferralTurnover || 0) * scale);
+    d.surgeryChairUtilisationPercent = v.utilisationPct;
+    profit += (fees - b.feeIncome) * margin;
+  }
+
+  // NHS / private mix: same fees, split differently. The practice type only
+  // changes when the share crosses a type boundary.
+  if (moved('nhsSharePct') && data.practiceType !== 'Specialist Practice') {
+    d.nhsAnnualValue = Math.round((fees * v.nhsSharePct) / 100);
+    const plan = d.privatePlanTurnover || 0;
+    const specialist = d.specialistReferralTurnover || 0;
+    d.privateFpiTurnover = Math.max(fees - d.nhsAnnualValue - plan - specialist, 0);
+    if (typeForNhsShare(v.nhsSharePct) !== typeForNhsShare(b.nhsSharePct)) {
+      d.practiceType = typeForNhsShare(v.nhsSharePct);
+    }
+  }
+
+  // Plan income: existing private patients moved onto a plan (fees unchanged).
+  if (moved('planIncome')) {
+    const scaledPlan = Math.round(v.planIncome * (fees / b.feeIncome));
+    d.privateFpiTurnover = Math.max((d.privateFpiTurnover || 0) - (scaledPlan - (d.privatePlanTurnover || 0)), 0);
+    d.privatePlanTurnover = scaledPlan;
+  }
+
+  // UDA rate: the same UDAs paid at a different rate. Associates on a
+  // percentage split take their share of the extra.
+  if (moved('udaRate')) {
+    const extra = Math.round((v.udaRate - b.udaRate) * (data.udaRequirement || 0));
+    d.udaRate = v.udaRate;
+    d.turnover = (d.turnover || 0) + extra;
+    d.nhsAnnualValue = (d.nhsAnnualValue || 0) + extra;
+    profit += extra * (1 - b.associateCostPct / 100);
+  }
+
+  if (moved('clawback')) {
+    d.clawbackAmount = v.clawback;
+    profit += (b.clawback - v.clawback) * CLAWBACK_RECOVERY_MARGIN;
+  }
+
+  // Costs: each point of fees paid out is a point of profit lost.
+  const income = Math.max(d.turnover - (d.clawbackAmount || 0), 80000);
+  if (moved('associateCostPct')) {
+    profit -= (income * (v.associateCostPct - b.associateCostPct)) / 100;
+    d.directAssociateTherapistCostPercent = v.associateCostPct;
+  }
+  if (moved('materialsLabPct')) {
+    profit -= (income * (v.materialsLabPct - b.materialsLabPct)) / 100;
+    d.materialsAndLabCostPercent = v.materialsLabPct;
+  }
+  if (moved('staffWages')) {
+    profit -= v.staffWages - b.staffWages;
+    d.staffWagesPa = v.staffWages;
+  }
+
+  if (moved('principalHours')) d.principalChairHoursPerWeek = v.principalHours;
+
+  // A profit of zero or less is valued at nothing (a £1 profit stands in for it,
+  // as the engine reads 0 as "not given").
+  d.adjustedEbitda = Math.max(Math.round(profit), 1);
+  return d;
+}
+
+/** Goodwill with the slider values applied (same rounding as the headline figure). */
+export function sensitivityGoodwill(data: DentalIntakeData, changes: Partial<SensitivityInputs>): number {
+  return valueGoodwill(applySensitivity(data, changes)).goodwill;
+}
+
 export function calculateDentalValuation(data: DentalIntakeData): BankStandardValuationResult {
   const regionStats = UK_REGIONAL_BENCHMARKS[data.region] || UK_REGIONAL_BENCHMARKS['Yorkshire & Humber'];
   const core = valueGoodwill(data);
@@ -303,10 +466,9 @@ export function calculateDentalValuation(data: DentalIntakeData): BankStandardVa
   }
 
   if (clawback > 0 || (data.practiceType === 'NHS Practice' && data.surgeryChairUtilisationPercent < 80)) {
-    // ASSUMPTION: delivering the missing UDAs costs ~50% of their value in associate pay.
     const { minG, maxG } = impactRange(fixImpact({
       clawbackAmount: 0,
-      adjustedEbitda: data.adjustedEbitda > 0 ? data.adjustedEbitda + Math.round(clawback * 0.5) : 0,
+      adjustedEbitda: data.adjustedEbitda > 0 ? data.adjustedEbitda + Math.round(clawback * CLAWBACK_RECOVERY_MARGIN) : 0,
     }));
     topFixes.push({
       id: 'fix-uda',
@@ -321,13 +483,12 @@ export function calculateDentalValuation(data: DentalIntakeData): BankStandardVa
   }
 
   if (data.surgeryChairUtilisationPercent < 75) {
-    // ASSUMPTION: filling chairs to 85% grows fees pro rata, at a 35% contribution
-    // margin (after associate pay and materials; fixed costs don't rise).
+    // Filling chairs to 85% grows fees pro rata, at FEE_CONTRIBUTION_MARGIN.
     const util = Math.max(data.surgeryChairUtilisationPercent, 20);
     const extraFees = Math.round(turnover * (85 - util) / util);
     const { minG, maxG } = impactRange(fixImpact({
       turnover: turnover + extraFees,
-      adjustedEbitda: data.adjustedEbitda > 0 ? data.adjustedEbitda + Math.round(extraFees * 0.35) : 0,
+      adjustedEbitda: data.adjustedEbitda > 0 ? data.adjustedEbitda + Math.round(extraFees * FEE_CONTRIBUTION_MARGIN) : 0,
     }));
     topFixes.push({
       id: 'fix-chair-util',

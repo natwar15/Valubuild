@@ -6,6 +6,7 @@ import { apiFetch } from '../lib/api';
 import { POOL_CONSENT_TEXT, POOL_CONSENT_VERSION } from '../shared/consent';
 import { PracticeValuationHistory } from './PracticeValuationHistory';
 import { EbitdaScoreTrendSection } from './EbitdaScoreTrendSection';
+import { SensitivitySliders } from './SensitivitySliders';
 import {
   Printer,
   TrendingUp,
@@ -39,44 +40,10 @@ export const ValuationDashboard: React.FC<ValuationDashboardProps> = ({
   const { authUser, profile, requestSignIn } = useAuth();
   const [activeTab, setActiveTab] = useState<'methodologies' | 'simulator' | 'bank_dossier' | 'fixes' | 'history'>('methodologies');
   
-  // Interactive Simulator State
-  const [simPlanAdd, setSimPlanAdd] = useState<number>(0);
-  const [simChairHours, setSimChairHours] = useState<number>(intakeData.principalChairHoursPerWeek || 20);
-  const [simUtilisation, setSimUtilisation] = useState<number>(intakeData.surgeryChairUtilisationPercent || 70);
-  const [simEliminateClawback, setSimEliminateClawback] = useState<boolean>(false);
   const [shareAnonymised, setShareAnonymised] = useState<boolean>(true);
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const [localRefresh, setLocalRefresh] = useState<number>(0);
-
-  // Compute Simulated Values
-  const clawbackRecovered = (intakeData.clawbackAmount && simEliminateClawback) ? intakeData.clawbackAmount : 0;
-  const planEbitdaBoost = Math.round(simPlanAdd * 0.45); // 45% margin on capitation plan shift
-  const utilisationBoost = Math.round((Math.max(simUtilisation - intakeData.surgeryChairUtilisationPercent, 0) / 100) * (intakeData.turnover * 0.22));
-  
-  const simulatedFmop = report.fmop + clawbackRecovered + planEbitdaBoost + utilisationBoost;
-  
-  let simulatedYp = report.ypMultiplierAdopted;
-  if (simPlanAdd >= 100000) simulatedYp += 0.6;
-  else if (simPlanAdd >= 50000) simulatedYp += 0.3;
-
-  if (simChairHours <= 10 && intakeData.principalChairHoursPerWeek > 15) {
-    simulatedYp += 0.9; // Huge premium for autonomous associate-led clinic
-  } else if (simChairHours < intakeData.principalChairHoursPerWeek) {
-    simulatedYp += 0.4;
-  }
-
-  if (simEliminateClawback && intakeData.clawbackAmount > 0) {
-    simulatedYp += 0.5;
-  }
-
-  if (simUtilisation >= 85 && intakeData.surgeryChairUtilisationPercent < 80) {
-    simulatedYp += 0.3;
-  }
-
-  simulatedYp = parseFloat(Math.min(simulatedYp, 11.5).toFixed(2));
-  const simulatedValuation = Math.round((simulatedFmop * simulatedYp) / 10000) * 10000;
-  const simulatedGain = Math.max(simulatedValuation - report.mv1MarketValueGoodwill, 0);
 
   const handlePrint = () => {
     window.print();
@@ -277,7 +244,7 @@ export const ValuationDashboard: React.FC<ValuationDashboardProps> = ({
             }`}
           >
             <Sliders className="w-3.5 h-3.5" />
-            ★ What-If Valuation Simulator (+£ Gain)
+            ★ What-If Sliders (£ impact)
           </button>
           <button
             onClick={() => setActiveTab('bank_dossier')}
@@ -451,166 +418,9 @@ export const ValuationDashboard: React.FC<ValuationDashboardProps> = ({
           </div>
         )}
 
-        {/* TAB 2: INTERACTIVE WHAT-IF VALUATION SIMULATOR */}
+        {/* TAB 2: WHAT-IF SLIDERS (each input's £ effect, via the valuation engine) */}
         {activeTab === 'simulator' && (
-          <div className="space-y-6">
-            <div className="p-6 rounded-[6px] border bg-[#FAF5EE]" style={{ borderColor: '#D6BC9E' }}>
-              <div className="flex flex-col md:flex-row md:items-center justify-between pb-4 mb-4 border-b border-[#D6BC9E] gap-4">
-                <div>
-                  <span className="text-xs font-bold uppercase tracking-wider text-[#A6521C] block mb-1">
-                    Interactive Goodwill &amp; Multiple Simulator
-                  </span>
-                  <h4 className="text-xl font-bold text-gray-900" style={{ fontFamily: 'var(--font-heading)' }}>
-                    Test How Operational Fixes Expand Your Enterprise Value
-                  </h4>
-                  <p className="text-xs text-gray-600 mt-1">
-                    Adjust the sliders below to simulate converting patients to recurring capitation, reducing principal clinical reliance, and eliminating clawback.
-                  </p>
-                </div>
-
-                {/* Simulated Output Badge */}
-                <div className="p-4 rounded-[6px] bg-white border border-[#D6BC9E] text-right flex-shrink-0">
-                  <span className="text-xs uppercase font-bold text-gray-500 block">Projected Value at Exit</span>
-                  <div className="text-3xl font-bold text-[#A6521C]" style={{ fontFamily: 'var(--font-heading)' }}>
-                    {formatGbp(simulatedValuation)}
-                  </div>
-                  <span className="text-xs font-bold text-emerald-700 block mt-0.5">
-                    +{formatGbp(simulatedGain)} Enterprise Gain ({simulatedYp} YP)
-                  </span>
-                </div>
-              </div>
-
-              {/* Sliders Grid */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
-                {/* Lever 1: Convert Fee-per-Item to Monthly Plan */}
-                <div className="bg-white p-4 rounded-[6px] border" style={{ borderColor: 'var(--color-border)' }}>
-                  <div className="flex justify-between items-center mb-1">
-                    <label className="text-xs font-bold uppercase text-gray-800">
-                      Convert Patients to Monthly Denplan / Practice Plan
-                    </label>
-                    <span className="text-sm font-bold text-[#A6521C]">+{formatGbp(simPlanAdd)}/yr</span>
-                  </div>
-                  <p className="text-[11px] text-gray-500 mb-2">
-                    Shift private fee-per-item patients onto direct-debit maintenance plans.
-                  </p>
-                  <input
-                    type="range"
-                    min="0"
-                    max="250000"
-                    step="10000"
-                    value={simPlanAdd}
-                    onChange={(e) => setSimPlanAdd(Number(e.target.value))}
-                    className="w-full accent-[#A6521C]"
-                  />
-                  <div className="flex justify-between text-[10px] text-gray-400 mt-1">
-                    <span>£0</span>
-                    <span>+£100k/yr</span>
-                    <span>+£250k/yr (DSO Target)</span>
-                  </div>
-                </div>
-
-                {/* Lever 2: Reduce Principal Chair Hours */}
-                <div className="bg-white p-4 rounded-[6px] border" style={{ borderColor: 'var(--color-border)' }}>
-                  <div className="flex justify-between items-center mb-1">
-                    <label className="text-xs font-bold uppercase text-gray-800">
-                      Target Principal Chairside Hours / Week
-                    </label>
-                    <span className="text-sm font-bold text-[#A6521C]">{simChairHours} hrs/wk</span>
-                  </div>
-                  <p className="text-[11px] text-gray-500 mb-2">
-                    Delegate routine dentistry to associates (Corporate sweet spot: &le;10 hrs/wk).
-                  </p>
-                  <input
-                    type="range"
-                    min="0"
-                    max="40"
-                    step="2"
-                    value={simChairHours}
-                    onChange={(e) => setSimChairHours(Number(e.target.value))}
-                    className="w-full accent-[#A6521C]"
-                  />
-                  <div className="flex justify-between text-[10px] text-gray-400 mt-1">
-                    <span>0 hrs (Fully Managed)</span>
-                    <span>15 hrs (Balanced)</span>
-                    <span>35+ hrs (Sole Operator)</span>
-                  </div>
-                </div>
-
-                {/* Lever 3: Surgery Utilisation Expansion */}
-                <div className="bg-white p-4 rounded-[6px] border" style={{ borderColor: 'var(--color-border)' }}>
-                  <div className="flex justify-between items-center mb-1">
-                    <label className="text-xs font-bold uppercase text-gray-800">
-                      Expand Surgery Chair Utilisation
-                    </label>
-                    <span className="text-sm font-bold text-[#A6521C]">{simUtilisation}%</span>
-                  </div>
-                  <p className="text-[11px] text-gray-500 mb-2">
-                    Fill empty chairs across 5.5 operating days including hygienist sessions.
-                  </p>
-                  <input
-                    type="range"
-                    min="50"
-                    max="95"
-                    step="5"
-                    value={simUtilisation}
-                    onChange={(e) => setSimUtilisation(Number(e.target.value))}
-                    className="w-full accent-[#A6521C]"
-                  />
-                  <div className="flex justify-between text-[10px] text-gray-400 mt-1">
-                    <span>50%</span>
-                    <span>70% (Industry avg)</span>
-                    <span>90%+ (Optimal)</span>
-                  </div>
-                </div>
-
-                {/* Lever 4: Eliminate Clawback */}
-                {intakeData.clawbackAmount > 0 && (
-                  <div className="bg-white p-4 rounded-[6px] border flex flex-col justify-between" style={{ borderColor: 'var(--color-border)' }}>
-                    <div>
-                      <div className="flex justify-between items-center mb-1">
-                        <label className="text-xs font-bold uppercase text-red-700">
-                          Eliminate NHS Clawback via Dental Therapists
-                        </label>
-                        <span className="text-sm font-bold text-red-700">£{intakeData.clawbackAmount.toLocaleString()}</span>
-                      </div>
-                      <p className="text-[11px] text-gray-500 mb-2">
-                        Deploy therapist-led UDA delivery to eliminate annual clawback deductions.
-                      </p>
-                    </div>
-
-                    <label className="flex items-center gap-2 text-xs font-semibold cursor-pointer pt-2">
-                      <input
-                        type="checkbox"
-                        checked={simEliminateClawback}
-                        onChange={(e) => setSimEliminateClawback(e.target.checked)}
-                        className="rounded accent-[#A6521C]"
-                      />
-                      <span>Eliminate clawback and restore full UDA contract value</span>
-                    </label>
-                  </div>
-                )}
-              </div>
-
-              {/* Simulation Result Comparison Bar */}
-              <div className="mt-6 pt-4 border-t border-[#D6BC9E] flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs">
-                <div>
-                  <span className="text-gray-600 block">
-                    Current Valuation: <strong>{formatGbp(report.mv1MarketValueGoodwill)}</strong> ({report.ypMultiplierAdopted} YP)
-                  </span>
-                  <span className="text-emerald-800 font-bold block mt-0.5">
-                    Projected with Plan: <strong>{formatGbp(simulatedValuation)}</strong> ({simulatedYp} YP on £{simulatedFmop.toLocaleString()} FMOP)
-                  </span>
-                </div>
-
-                <button
-                  onClick={() => onOpenCapture('Simulator Pre-Sale Sprint')}
-                  className="btn-primary !py-2 !px-4 text-xs font-bold"
-                >
-                  Implement This Action Plan &rarr;
-                </button>
-              </div>
-            </div>
-          </div>
+          <SensitivitySliders intakeData={intakeData} report={report} onOpenCapture={onOpenCapture} />
         )}
 
         {/* TAB 3: FAIR MAINTAINABLE TRADING (FMT) ASSESSMENT & BANK STANDARDS */}
