@@ -159,3 +159,23 @@ export const DRIVER_FACTORS = {
  * the engine's figure (25th/75th percentile), so +/-20%.
  */
 export const VALUATION_RANGE = { low: 0.8, high: 1.2 } as const;
+
+/**
+ * Profit kept from each extra £1 of fees when no cost split is known.
+ * ASSUMPTION: 35% contribution margin, after associate pay and materials; rent,
+ * staff and other fixed costs don't rise with fees.
+ */
+export const FEE_CONTRIBUTION_MARGIN = 0.35;
+
+/**
+ * Profit kept from each £1 of NHS clawback avoided.
+ * ASSUMPTION: delivering the missing UDAs costs ~50% of their value in associate pay.
+ */
+export const CLAWBACK_RECOVERY_MARGIN = 0.5;
+
+/**
+ * NHS share of fees at which the what-if sliders reclassify the practice type,
+ * matching the quick valuation's rule (70% NHS = NHS; 70% private = private).
+ */
+export const NHS_PRACTICE_MIN_SHARE = 70;
+export const PRIVATE_PRACTICE_MAX_NHS_SHARE = 30;
