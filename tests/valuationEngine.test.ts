@@ -182,3 +182,27 @@ test('moving the NHS share across 70% reclassifies the practice', () => {
   assert.equal(applySensitivity(d, { nhsSharePct: 10 }).practiceType, 'Private Practice');
   assert.equal(applySensitivity(d, { nhsSharePct: 45 }).practiceType, 'Mixed Practice');
 });
+
+test('working more chair hours never raises the value in a what-if', () => {
+  const cases: DentalIntakeData[] = [
+    ...sliderCases.map(([, d]) => d),
+    practice({ adjustedEbitda: 150000, ebitdaBasis: 'associate_led', principalChairHoursPerWeek: 24, turnover: 720000 }),
+    practice({ adjustedEbitda: 260000, ebitdaBasis: 'owner_operated', principalChairHoursPerWeek: 35 }),
+  ];
+  // Not covered: a practice worth less fully managed than owner-operated (little
+  // profit left once the principal is replaced), whose value rests on a working owner.
+  const managedWorthMore = (d: DentalIntakeData) => {
+    const m = calculateDentalValuation(d).methodologyComparison;
+    return m.corporateEbitda.valuationGbp >= m.reconstitutedNetProfit.valuationGbp;
+  };
+  const covered = cases.filter(managedWorthMore);
+  assert.ok(covered.length >= 4, 'enough cases covered');
+  for (const d of covered) {
+    let previous = Infinity;
+    for (let h = 0; h <= 45; h += 1) {
+      const v = sensitivityGoodwill(d, { principalHours: h });
+      assert.ok(v <= previous, `${d.ebitdaBasis ?? 'estimated'} profit: ${h} hrs ${v} > ${h - 1} hrs ${previous}`);
+      previous = v;
+    }
+  }
+});

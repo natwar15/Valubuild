@@ -134,7 +134,9 @@ function valueGoodwill(data: DentalIntakeData): CoreValuation {
     (data.materialsAndLabCostPercent || 0) > 0 ||
     (data.directAssociateTherapistCostPercent || 0) > 0 ||
     (data.staffWagesPa || 0) > 0;
-  if (data.adjustedEbitda > 0 || hasCostInputs) {
+  if (data.pinnedProfits) {
+    ({ ownerEbitda, associateEbitda } = data.pinnedProfits);
+  } else if (data.adjustedEbitda > 0 || hasCostInputs) {
     const stated = data.adjustedEbitda > 0 ? data.adjustedEbitda : costBasedProfit(data, effectiveIncome);
     if (basis === 'owner_operated') {
       ownerEbitda = stated;
@@ -348,12 +350,34 @@ export function applySensitivity(data: DentalIntakeData, changes: Partial<Sensit
     d.staffWagesPa = v.staffWages;
   }
 
-  if (moved('principalHours')) d.principalChairHoursPerWeek = v.principalHours;
-
   // A profit of zero or less is valued at nothing (a £1 profit stands in for it,
   // as the engine reads 0 as "not given").
   d.adjustedEbitda = Math.max(Math.round(profit), 1);
+
+  if (moved('principalHours')) return withPrincipalHours(d, v.principalHours);
   return d;
+}
+
+/**
+ * The intake with the principal working different chair hours.
+ *
+ * Both profits stay where they are today. The associate-led profit doesn't
+ * change because an associate paid at market rate covers (or frees up) the
+ * hours. The owner-operated profit also stays put: if it were recomputed, every
+ * extra hour the principal works would add their market-rate pay to it and
+ * raise the value, when that money is pay for time a buyer would also have to
+ * work. So hours only move how far a buyer sees the practice as relying on the
+ * principal, and working more can't make the practice worth more (unless it
+ * makes little once the principal is replaced, when the value rests on a
+ * working owner).
+ */
+export function withPrincipalHours(data: DentalIntakeData, hours: number): DentalIntakeData {
+  const core = valueGoodwill(data);
+  return {
+    ...data,
+    pinnedProfits: { ownerEbitda: core.ownerEbitda, associateEbitda: core.associateEbitda },
+    principalChairHoursPerWeek: hours,
+  };
 }
 
 /** Goodwill with the slider values applied (same rounding as the headline figure). */
@@ -415,9 +439,7 @@ export function calculateDentalValuation(data: DentalIntakeData): BankStandardVa
 
   // Premium readiness: the same practice with the main value drivers fixed.
   const premiumCase = valueGoodwill({
-    ...data,
-    ebitdaBasis: core.basis,
-    principalChairHoursPerWeek: Math.min(hours, 10),
+    ...withPrincipalHours({ ...data, ebitdaBasis: core.basis }, Math.min(hours, 10)),
     privatePlanTurnover: Math.max(data.privatePlanTurnover || 0, Math.round(data.turnover * 0.35)),
     associateContracts: 'all_bda_with_covenants',
     clawbackAmount: 0,
@@ -438,7 +460,7 @@ export function calculateDentalValuation(data: DentalIntakeData): BankStandardVa
   const topFixes: FixItem[] = [];
 
   if (data.principalChairHoursPerWeek >= 20) {
-    const { minG, maxG } = impactRange(fixImpact({ principalChairHoursPerWeek: 12 }));
+    const { minG, maxG } = impactRange(fixImpact(withPrincipalHours({ ...data, ebitdaBasis: core.basis }, 12)));
     topFixes.push({
       id: 'fix-chair',
       rank: 1,
