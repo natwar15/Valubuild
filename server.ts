@@ -16,6 +16,7 @@ import { registerLeadRoutes } from './src/server/leadEmail.ts';
 import { prepareMarketDataDir } from './src/server/marketDataSync.ts';
 import { recordPoolConsent } from './src/db/poolQueries.ts';
 import { POOL_CONSENT_VERSION } from './src/shared/consent.ts';
+import { VOICE_ADVISOR_ENABLED } from './src/shared/features.ts';
 import {
   answerAdaptiveQuestion,
   createAdaptiveQuestions,
@@ -1152,9 +1153,10 @@ Identify nearby dental practices, NHS vs private positioning signals, patient re
   // =========================================================================
   // 8. LIVE API VOICE ADVISOR (WEBSOCKET BRIDGE TO gemini-3.8-live)
   // =========================================================================
-  const wss = new WebSocketServer({ server, path: '/api/live-voice' });
+  // Off while the feature is hidden (src/shared/features.ts): no socket is opened.
+  const wss = VOICE_ADVISOR_ENABLED ? new WebSocketServer({ server, path: '/api/live-voice' }) : null;
 
-  wss.on('connection', (clientWs: WebSocket) => {
+  wss?.on('connection', (clientWs: WebSocket) => {
     let liveSession: Awaited<ReturnType<ReturnType<typeof getGeminiClient>['live']['connect']>> | null =
       null;
     let isClosing = false;

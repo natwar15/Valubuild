@@ -2,6 +2,7 @@ import React from 'react';
 import { POOL_CONSENT_VERSION } from '../shared/consent';
 import { MIN_CELL_SIZE, POOL_MIN_CONTRIBUTORS } from '../shared/marketStats';
 import { OPERATOR } from '../shared/company';
+import { VOICE_ADVISOR_ENABLED } from '../shared/features';
 
 const border = { borderColor: 'var(--color-border)' };
 
@@ -71,7 +72,10 @@ export const PrivacyNotice: React.FC = () => (
         not name. Kept documents are visible only to you, can be deleted at any time, are removed when you delete your
         account, and are never added to the anonymised pool.
       </li>
-      <li>The voice advisor and the follow-up questions are also processed by Gemini. Answers you give to follow-up questions are saved with your report.</li>
+      <li>
+        {VOICE_ADVISOR_ENABLED ? 'The voice advisor and the follow-up questions are' : 'The follow-up questions are'} also processed by
+        Gemini. Answers you give to follow-up questions are saved with your report.
+      </li>
     </ul>
     <H>Email sign-ups</H>
     <p>

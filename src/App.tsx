@@ -45,6 +45,7 @@ import { MonthlyUpdatesAndEmail } from './components/MonthlyUpdatesAndEmail';
 import { AnonymisedNationalExchange } from './components/AnonymisedNationalExchange';
 import { UkDentalMap } from './components/UkDentalMap';
 import { LiveVoiceAdvisor } from './components/LiveVoiceAdvisor';
+import { VOICE_ADVISOR_ENABLED } from './shared/features';
 import { MarketDataExplorer } from './components/MarketDataExplorer';
 import { QuickValuation } from './components/QuickValuation';
 import { PrivacyNotice } from './components/PrivacyNotice';
@@ -1561,7 +1562,7 @@ export default function App() {
       <AuthModal onOpenPrivacy={() => setActiveView('privacy')} />
 
       {/* Global Live Voice Valuation Advisor */}
-      <LiveVoiceAdvisor intakeData={intakeData} report={valuationResult} />
+      {VOICE_ADVISOR_ENABLED && <LiveVoiceAdvisor intakeData={intakeData} report={valuationResult} />}
     </div>
   );
 }
