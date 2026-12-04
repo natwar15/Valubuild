@@ -15,11 +15,10 @@
   region = "fra"
 
 # Security headers for every page.
-# The enforced policy blocks framing (clickjacking), plugins and form/base
-# hijacking. The full script/connect allowlist runs in report-only mode first
-# so a missed Google Maps or Supabase host can't break the live site; once the
-# browser console shows no "Report Only" violations, rename that header to
-# Content-Security-Policy.
+# Content-Security-Policy: scripts, styles, fonts, images and connections only
+# from this site, Google Maps/Fonts and our Supabase project. Checked in a real
+# browser with the Maps page open (no violations). If you add a new third-party
+# service, add its host here or the browser will block it.
 [[headers]]
   for = "/*"
   [headers.values]
@@ -29,8 +28,7 @@
     Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "camera=(), geolocation=(self), microphone=(self), payment=(), usb=()"
     Cross-Origin-Opener-Policy = "same-origin-allow-popups"
-    Content-Security-Policy = "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests"
-    Content-Security-Policy-Report-Only = "default-src 'self'; script-src 'self' 'unsafe-eval' blob: https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.ggpht.com https://*.googleusercontent.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.ggpht.com https://*.googleusercontent.com; connect-src 'self' https://ufvgpivzakkrzvsfeoix.supabase.co wss://ufvgpivzakkrzvsfeoix.supabase.co https://*.googleapis.com https://*.google.com https://*.gstatic.com data: blob:; worker-src 'self' blob:; frame-src https://*.google.com; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"
+    Content-Security-Policy = "default-src 'self'; script-src 'self' 'unsafe-eval' blob: https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.ggpht.com https://*.googleusercontent.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.googleapis.com https://*.gstatic.com https://*.google.com https://*.ggpht.com https://*.googleusercontent.com; connect-src 'self' https://ufvgpivzakkrzvsfeoix.supabase.co wss://ufvgpivzakkrzvsfeoix.supabase.co https://*.googleapis.com https://*.google.com https://*.gstatic.com data: blob:; worker-src 'self' blob:; frame-src https://*.google.com; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests"
 
 # Long-cache the hashed build assets.
 [[headers]]
