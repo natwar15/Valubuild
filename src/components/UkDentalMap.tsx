@@ -3,7 +3,6 @@ import {
   APIProvider,
   Map as GoogleMap,
   AdvancedMarker,
-  Pin,
   InfoWindow,
 } from '@vis.gl/react-google-maps';
 import { MapPin, Compass, ExternalLink, Search, AlertCircle } from 'lucide-react';
@@ -11,16 +10,27 @@ import { apiFetch } from '../lib/api';
 import { formatGbp } from '../utils/valuationEngine';
 import type { Cell, ListingsSummary } from '../shared/marketStats';
 
+// Pins sit near the middle of each region (not on one city), so neighbouring
+// regions such as Wales and the South West no longer sit on top of each other.
 const REGION_CENTROIDS: Record<string, { lat: number; lng: number }> = {
-  'London & South East': { lat: 51.35, lng: -0.25 },
-  Midlands: { lat: 52.48, lng: -1.89 },
-  'North West': { lat: 53.48, lng: -2.24 },
-  'Yorkshire & Humber': { lat: 53.96, lng: -1.35 },
-  'South West': { lat: 51.45, lng: -2.59 },
-  'East of England': { lat: 52.21, lng: 0.12 },
-  Scotland: { lat: 55.95, lng: -3.19 },
-  Wales: { lat: 51.48, lng: -3.18 },
-  'North East': { lat: 54.97, lng: -1.61 },
+  'London & South East': { lat: 51.3, lng: -0.4 },
+  Midlands: { lat: 52.65, lng: -1.75 },
+  'North West': { lat: 53.85, lng: -2.65 },
+  'Yorkshire & Humber': { lat: 53.95, lng: -1.2 },
+  'South West': { lat: 50.85, lng: -3.4 },
+  'East of England': { lat: 52.35, lng: 0.7 },
+  Scotland: { lat: 56.4, lng: -4.0 },
+  Wales: { lat: 52.3, lng: -3.75 },
+  'North East': { lat: 54.85, lng: -1.75 },
+};
+
+// Frames the whole of Great Britain whatever the size of the screen.
+const GB_BOUNDS = { north: 58.8, south: 49.9, west: -6.4, east: 1.9 };
+
+const SHORT_NAMES: Record<string, string> = {
+  'London & South East': 'London & SE',
+  'Yorkshire & Humber': 'Yorkshire',
+  'East of England': 'East',
 };
 
 interface GroundedPlace {
@@ -49,13 +59,19 @@ export const UkDentalMap: React.FC<UkDentalMapProps> = ({
   const [catchmentMarkdown, setCatchmentMarkdown] = useState<string>('');
   const [groundedPlaces, setGroundedPlaces] = useState<GroundedPlace[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const [regionsLoading, setRegionsLoading] = useState(true);
+  const [regionsError, setRegionsError] = useState<string | null>(null);
 
   const loadRegions = useCallback(async () => {
+    setRegionsLoading(true);
+    setRegionsError(null);
     try {
       const res = await apiFetch<{ summary: ListingsSummary }>('/api/market/summary');
       setRegionCells(res.summary.byRegion || []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to load regional map data.');
+      setRegionsError(err instanceof Error ? err.message : 'Unable to load regional prices.');
+    } finally {
+      setRegionsLoading(false);
     }
   }, []);
 
@@ -66,6 +82,18 @@ export const UkDentalMap: React.FC<UkDentalMapProps> = ({
   const mappedPins = regionCells
     .filter((c) => !c.suppressed && REGION_CENTROIDS[c.key])
     .map((c) => ({ ...c, position: REGION_CENTROIDS[c.key] }));
+
+  // Same regions as a table, highest goodwill first: readable on a phone and
+  // still useful if the map itself can't load.
+  const tableRows = [...mappedPins].sort(
+    (a, b) => (b.goodwillPctFees?.median ?? -1) - (a.goodwillPctFees?.median ?? -1),
+  );
+  const hiddenRegions = regionCells.filter((c) => c.suppressed).map((c) => c.key);
+
+  const selectRegion = (pin: (typeof mappedPins)[number]) => {
+    setSelectedPin(pin);
+    setCatchmentRegion(pin.key);
+  };
 
   const handleRunCatchmentAnalysis = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -113,28 +141,46 @@ export const UkDentalMap: React.FC<UkDentalMapProps> = ({
               Practice prices across Great Britain
             </h2>
             <p className="text-sm text-[#6B6459] mt-1">
-              One pin per region, summarising public broker listings. Click a pin for the median asking price and goodwill as a share of fees. Regions with fewer than 5 listings are not shown.
+              One pin per region, summarising public broker listings. Each pin shows goodwill as a share of fees, the fairest way to compare regions because practices differ in size. Click a pin or a row for the median asking price. Regions with fewer than 5 listings are not shown.
             </p>
           </div>
 
         </div>
 
+        {regionsError && (
+          <div className="p-3.5 rounded-[6px] bg-red-50 border border-red-200 text-xs text-red-800 flex items-start justify-between gap-2">
+            <span className="flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+              <span>Regional prices could not be loaded: {regionsError}</span>
+            </span>
+            <button type="button" onClick={loadRegions} className="font-bold underline flex-shrink-0">
+              Try again
+            </button>
+          </div>
+        )}
+
         {!apiKey ? (
           <div className="h-[360px] rounded-[6px] border bg-[#FAF8F4] flex flex-col items-center justify-center p-6 text-center" style={{ borderColor: 'var(--color-border)' }}>
             <MapPin className="w-8 h-8 text-[#A6521C] mb-2" />
-            <p className="text-sm font-bold text-[#26231E]">Google Maps key pending runtime injection</p>
+            <p className="text-sm font-bold text-[#26231E]">The map is not available right now</p>
             <p className="text-xs text-[#6B6459] max-w-md mt-1">
-              Ensure VITE_GOOGLE_MAPS_API_KEY is available in the environment and reload to display interactive UK regional clinic markers.
+              The regional prices are listed in the table below.
             </p>
           </div>
         ) : (
-          <div className="w-full h-[480px] rounded-[6px] overflow-hidden border" style={{ borderColor: 'var(--color-border)' }}>
+          <div className="relative w-full h-[420px] sm:h-[560px] rounded-[6px] overflow-hidden border" style={{ borderColor: 'var(--color-border)' }}>
+            {regionsLoading && (
+              <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10 px-3 py-1.5 rounded-full bg-white/95 border text-xs text-[#6B6459] shadow-sm" style={{ borderColor: 'var(--color-border)' }}>
+                Loading regional prices…
+              </div>
+            )}
             <APIProvider apiKey={apiKey} language="en-GB" region="GB">
               <GoogleMap
-                defaultCenter={{ lat: 53.55, lng: -2.0 }}
-                defaultZoom={6}
+                defaultBounds={GB_BOUNDS}
                 mapId="DEMO_MAP_ID"
-                gestureHandling="greedy"
+                // "cooperative" lets people scroll the page past the map on a
+                // phone (one finger scrolls the page, two fingers move the map).
+                gestureHandling="cooperative"
                 internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
                 className="w-full h-full"
               >
@@ -142,15 +188,34 @@ export const UkDentalMap: React.FC<UkDentalMapProps> = ({
                   <AdvancedMarker
                     key={pin.key}
                     position={pin.position}
-                    title={pin.key}
-                    onClick={() => setSelectedPin(pin)}
+                    title={`${pin.key}: click for prices`}
+                    onClick={() => selectRegion(pin)}
+                    zIndex={selectedPin?.key === pin.key ? 10 : 1}
                   >
-                    <Pin background="#A6521C" borderColor="#FFFFFF" glyphColor="#FFFFFF" />
+                    <div className="flex flex-col items-center cursor-pointer select-none">
+                      <div
+                        className={`px-2 py-1 rounded-[4px] text-[11px] leading-tight font-bold shadow-md border whitespace-nowrap ${
+                          selectedPin?.key === pin.key
+                            ? 'bg-[#26231E] text-white border-[#26231E]'
+                            : 'bg-[#A6521C] text-white border-white'
+                        }`}
+                      >
+                        {SHORT_NAMES[pin.key] || pin.key}
+                        {pin.goodwillPctFees?.median != null && (
+                          <span className="ml-1 font-normal opacity-90">{Math.round(pin.goodwillPctFees.median)}%</span>
+                        )}
+                      </div>
+                      <div className="w-0 h-0 border-l-[6px] border-r-[6px] border-t-[7px] border-l-transparent border-r-transparent border-t-[#A6521C]" />
+                    </div>
                   </AdvancedMarker>
                 ))}
 
                 {selectedPin && (
-                  <InfoWindow position={selectedPin.position} onCloseClick={() => setSelectedPin(null)}>
+                  <InfoWindow
+                    position={selectedPin.position}
+                    pixelOffset={[0, -34]}
+                    onCloseClick={() => setSelectedPin(null)}
+                  >
                     <div className="p-1 min-w-[210px] text-left text-[#26231E]">
                       <p className="text-xs font-bold">{selectedPin.key}</p>
                       <p className="text-[11px] text-[#6B6459]">{selectedPin.n} listings</p>
@@ -169,6 +234,45 @@ export const UkDentalMap: React.FC<UkDentalMapProps> = ({
                 )}
               </GoogleMap>
             </APIProvider>
+          </div>
+        )}
+
+        {tableRows.length > 0 && (
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs text-left text-[#26231E]">
+              <thead>
+                <tr className="border-b text-[11px] uppercase tracking-wider text-[#6B6459]" style={{ borderColor: 'var(--color-border)' }}>
+                  <th className="py-2 pr-3 font-bold">Region</th>
+                  <th className="py-2 pr-3 font-bold text-right">Goodwill % of fees</th>
+                  <th className="py-2 pr-3 font-bold text-right">Median asking</th>
+                  <th className="py-2 font-bold text-right">Listings</th>
+                </tr>
+              </thead>
+              <tbody>
+                {tableRows.map((row) => (
+                  <tr
+                    key={row.key}
+                    onClick={() => selectRegion(row)}
+                    className={`border-b cursor-pointer hover:bg-[#FAF5EE] ${selectedPin?.key === row.key ? 'bg-[#FAF5EE]' : ''}`}
+                    style={{ borderColor: 'var(--color-border)' }}
+                  >
+                    <td className="py-2 pr-3 font-bold">{row.key}</td>
+                    <td className="py-2 pr-3 text-right font-bold text-[#A6521C]">
+                      {row.goodwillPctFees?.median != null ? `${Math.round(row.goodwillPctFees.median)}%` : '–'}
+                    </td>
+                    <td className="py-2 pr-3 text-right">
+                      {row.askingGbp?.median != null ? formatGbp(row.askingGbp.median) : '–'}
+                    </td>
+                    <td className="py-2 text-right text-[#6B6459]">{row.n}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {hiddenRegions.length > 0 && (
+              <p className="text-[11px] text-[#6B6459] mt-2">
+                Not enough listings to show: {hiddenRegions.join(', ')}.
+              </p>
+            )}
           </div>
         )}
       </div>
@@ -230,6 +334,13 @@ export const UkDentalMap: React.FC<UkDentalMapProps> = ({
               <Search className="w-3.5 h-3.5" />
               {loadingCatchment ? 'Scanning Catchment...' : 'Analyse Local Catchment'}
             </button>
+          </div>
+          <div className="md:col-span-12 -mt-1">
+            <p className="text-[11px] text-[#6B6459]">
+              {loadingCatchment
+                ? 'Searching Google Maps and writing the report. This usually takes 30 to 60 seconds, please keep this page open.'
+                : 'Needs you to be signed in. The report usually takes 30 to 60 seconds.'}
+            </p>
           </div>
         </form>
 
